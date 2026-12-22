@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOVENTRA Dental OS — إدارة عيادة الأسنان</title>
+<meta name="description" content="NOVENTRA Dental OS: نظام إدارة عيادة أسنان — مواعيد، ملفات مرضى، شجرة أسنان تفاعلية، فواتير ومدفوعات، ومخزون. نسخة تجريبية ببيانات وهمية.">
+<meta name="theme-color" content="#101b35">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101b35'/%3E%3Cpath d='M16 6c-3.2 0-4.2 1.6-6.2 1.6C8 7.6 7 9.4 7 12c0 3.6 1.5 5.4 2.2 8.6.6 2.7 1.1 4.4 2.6 4.4 1.7 0 1.4-3.6 4.2-3.6s2.5 3.6 4.2 3.6c1.5 0 2-1.7 2.6-4.4.7-3.2 2.2-5 2.2-8.6 0-2.6-1-4.4-2.8-4.4-2 0-3-1.6-6.2-1.6z' fill='%2321c5e8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<div class="demo-bar" role="note">
+  <span class="demo-bar__dot" aria-hidden="true"></span>
+  <span>نسخة تجريبية للعرض — كل الأسماء والأرقام والمواعيد وهمية. البيانات محفوظة في متصفحك فقط (localStorage) ولا تُرسل لأي سيرفر.</span>
+  <button class="demo-bar__btn" type="button" data-action="reset-demo">استعادة البيانات التجريبية</button>
+</div>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="التنقل الرئيسي">
+    <a class="brand" href="#/dashboard">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="24" height="24"><path d="M16 5.5c-3.4 0-4.4 1.7-6.5 1.7-2 0-3 1.9-3 4.6 0 3.8 1.5 5.7 2.3 9 .6 2.8 1.1 4.6 2.7 4.6 1.8 0 1.4-3.8 4.5-3.8s2.7 3.8 4.5 3.8c1.6 0 2.1-1.8 2.7-4.6.8-3.3 2.3-5.2 2.3-9 0-2.7-1-4.6-3-4.6-2.1 0-3.1-1.7-6.5-1.7z" fill="currentColor"/></svg>
+      </span>
+      <span class="brand__text">
+        <strong>NOVENTRA</strong>
+        <small>Dental OS · إدارة العيادة</small>
+      </span>
+    </a>
+
+    <nav class="nav" id="nav">
+      <div class="nav__group">نظرة عامة</div>
+      <a class="nav__item" href="#/dashboard" data-route="dashboard"><span class="nav__ico" data-icon="grid"></span>لوحة اليوم</a>
+
+      <div class="nav__group">العمليات</div>
+      <a class="nav__item" href="#/appointments" data-route="appointments"><span class="nav__ico" data-icon="cal"></span>المواعيد</a>
+      <a class="nav__item" href="#/patients" data-route="patients"><span class="nav__ico" data-icon="users"></span>المرضى</a>
+      <a class="nav__item" href="#/chart" data-route="chart"><span class="nav__ico" data-icon="tooth"></span>شجرة الأسنان</a>
+      <a class="nav__item" href="#/invoices" data-route="invoices"><span class="nav__ico" data-icon="receipt"></span>الفواتير</a>
+      <a class="nav__item" href="#/inventory" data-route="inventory"><span class="nav__ico" data-icon="box"></span>المخزون</a>
+      <a class="nav__item" href="#/reminders" data-route="reminders"><span class="nav__ico" data-icon="bell"></span>المتابعات<span class="nav__badge" id="nav-reminders-badge" hidden></span></a>
+
+      <div class="nav__group">النظام</div>
+      <a class="nav__item" href="#/settings" data-route="settings"><span class="nav__ico" data-icon="cog"></span>الإعدادات</a>
+    </nav>
+
+    <div class="sidebar__foot">
+      <div class="clinic-chip" id="clinic-chip"></div>
+      <p class="sidebar__note">البيانات محفوظة على هذا المتصفح.</p>
+    </div>
+  </aside>
+
+  <main class="main" id="view" tabindex="-1"></main>
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="التنقل">
+  <a href="#/dashboard" data-route="dashboard"><span data-icon="grid"></span><em>اليوم</em></a>
+  <a href="#/appointments" data-route="appointments"><span data-icon="cal"></span><em>المواعيد</em></a>
+  <a href="#/patients" data-route="patients"><span data-icon="users"></span><em>المرضى</em></a>
+  <a href="#/invoices" data-route="invoices"><span data-icon="receipt"></span><em>الفواتير</em></a>
+  <a href="#/reminders" data-route="reminders"><span data-icon="bell"></span><em>المتابعات</em></a>
+</nav>
+
+<div id="modal-root"></div>
+<div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
