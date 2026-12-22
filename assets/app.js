@@ -11,7 +11,7 @@ import { settingsView } from './views/settings.js';
 import { chartView } from './views/chart.js';
 import { inventoryView } from './views/inventory.js';
 
-const root = document.getElementById('view');
+let root = document.getElementById('view');
 let lastPath = null;
 
 function parseHash() {
@@ -42,6 +42,10 @@ function render() {
     console.error(err);
     view = { html: `<div class="empty"><strong>حصل خطأ في عرض الصفحة</strong>جرّب إعادة تحميل الصفحة.</div>`, mount() {} };
   }
+  // نستبدل عنصر العرض بنسخة نظيفة حتى لا تتراكم مستمعات الأحداث بين الصفحات
+  const fresh = root.cloneNode(false);
+  root.parentNode.replaceChild(fresh, root);
+  root = fresh;
   root.innerHTML = view.html;
   if (view.mount) view.mount(root);
   updateChrome(route);
