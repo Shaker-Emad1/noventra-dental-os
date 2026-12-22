@@ -134,6 +134,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sidebar__note { font-size: 10.5px; color: var(--muted-2); padding-inline: 2px; }
 
 .main { padding: 22px 30px 70px; min-width: 0; max-width: 1280px; width: 100%; }
+.main:focus, .main:focus-visible { outline: none; }
 
 /* ---------- page head ---------- */
 
@@ -656,8 +657,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .tooth { width: 40px; height: 74px; }
   .tooth svg { width: 36px; height: 58px; }
 
-  .row__main strong, .row__main span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row__main { min-width: 0; }
+  .row { flex-wrap: wrap; row-gap: 6px; }
+  .row__main { min-width: 0; flex: 1 1 60%; }
+  .row__end { width: 100%; justify-content: flex-end; gap: 6px; }
+  .row__time { width: 58px; }
 }
 
 @media (max-width: 420px) {
