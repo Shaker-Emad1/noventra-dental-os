@@ -199,6 +199,20 @@
     if (drawer) substitute(drawer);
   }
 
+  /* kill the browser's own English validation bubbles inside drawers: we show Arabic messages */
+  function noValidateAll() {
+    var fs = document.querySelectorAll(".dash-drawer form");
+    for (var i = 0; i < fs.length; i++) {
+      if (!fs[i].hasAttribute("novalidate")) fs[i].setAttribute("novalidate", "novalidate");
+      var m = fs[i].querySelectorAll("[max]");
+      for (var j = 0; j < m.length; j++) m[j].removeAttribute("max");
+    }
+  }
+  try {
+    new MutationObserver(noValidateAll).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  document.addEventListener("click", function () { noValidateAll(); }, true);
+
   var _renderStage = window.renderStage;
   window.renderStage = function (a) { _renderStage(a); postRender(); };
   window.renderAll = function (a) { window.renderStage(a); };
