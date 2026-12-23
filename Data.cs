@@ -61,6 +61,62 @@ public static class Db
         EnsureAdmin(adminPassword);
     }
 
+    /// Deletes only rows created by automated QA runs. Never touches seeded demo data.
+    /// dry=true reports what would be removed without changing anything.
+    public static Dictionary<string, int> CleanupTestData(bool dry)
+    {
+        var counts = new Dictionary<string, int>();
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+
+        const string patWhere = "(ar LIKE '%اختبار%' OR ar LIKE 'تيست%' OR ar LIKE 'QA %' OR ar = 'QA' OR ar LIKE '%test patient%')";
+        const string invWhere = "(no BETWEEN 'INV-2026-0157' AND 'INV-2026-0161')";
+
+        List<string> Pids(string sql)
+        {
+            var list = new List<string>();
+            using var cmd = c.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = sql;
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) list.Add(r.GetString(0));
+            return list;
+        }
+
+        var testPatients = Pids($"SELECT id FROM patients WHERE {patWhere}");
+        var testInvoices = Pids($"SELECT no FROM invoices WHERE {invWhere} OR patient_id IN (SELECT id FROM patients WHERE {patWhere})");
+        var testAppts = Pids($"SELECT id FROM appointments WHERE id >= 'A-0625' OR patient_id IN (SELECT id FROM patients WHERE {patWhere})");
+
+        int Run(string sql, params (string, object)[] ps)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = sql;
+            foreach (var (k, v) in ps) cmd.Parameters.AddWithValue(k, v);
+            return cmd.ExecuteNonQuery();
+        }
+
+        counts["patients"] = testPatients.Count;
+        counts["appointments"] = testAppts.Count;
+        counts["invoices"] = testInvoices.Count;
+        counts["plan_items"] = Pids($"SELECT CAST(id AS TEXT) FROM plan_items WHERE patient_id IN (SELECT id FROM patients WHERE {patWhere})").Count;
+        counts["payments"] = Pids($"SELECT CAST(id AS TEXT) FROM payments WHERE invoice_no IN (SELECT no FROM invoices WHERE {invWhere} OR patient_id IN (SELECT id FROM patients WHERE {patWhere}))").Count;
+        counts["stock_movements"] = Pids("SELECT CAST(id AS TEXT) FROM stock_movements WHERE reason LIKE '%اختبار%' OR reason LIKE '%QA%'").Count;
+
+        if (!dry)
+        {
+            Run($"DELETE FROM payments WHERE invoice_no IN (SELECT no FROM invoices WHERE {invWhere} OR patient_id IN (SELECT id FROM patients WHERE {patWhere}))");
+            Run($"DELETE FROM invoice_items WHERE invoice_no IN (SELECT no FROM invoices WHERE {invWhere} OR patient_id IN (SELECT id FROM patients WHERE {patWhere}))");
+            Run($"DELETE FROM invoices WHERE {invWhere} OR patient_id IN (SELECT id FROM patients WHERE {patWhere})");
+            Run($"DELETE FROM plan_items WHERE patient_id IN (SELECT id FROM patients WHERE {patWhere})");
+            Run($"DELETE FROM appointments WHERE id >= 'A-0625' OR patient_id IN (SELECT id FROM patients WHERE {patWhere})");
+            Run($"DELETE FROM patients WHERE {patWhere}");
+            Run("DELETE FROM stock_movements WHERE reason LIKE '%اختبار%' OR reason LIKE '%QA%'");
+        }
+        tx.Commit();
+        return counts;
+    }
+
     const string Schema = @"
 CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, ar TEXT NOT NULL, en TEXT, age INTEGER, phone TEXT, blood TEXT, allergy TEXT, registered TEXT, notes TEXT);
 CREATE TABLE IF NOT EXISTS doctors(id INTEGER PRIMARY KEY, ar TEXT, en TEXT, spec_ar TEXT, spec_en TEXT, chair INTEGER);

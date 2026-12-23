@@ -57,6 +57,46 @@ app.Use(async (ctx, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+// cache-busting: static files get ?v=<asset version> that changes whenever an asset changes
+string AssetVersion()
+{
+    var dir = Path.Combine(root, "wwwroot");
+    long ticks = 0;
+    foreach (var f in new[] { "app.js", "api.js", "app.css" })
+    {
+        var fp = Path.Combine(dir, f);
+        if (File.Exists(fp)) ticks = Math.Max(ticks, File.GetLastWriteTimeUtc(fp).Ticks);
+    }
+    return ticks == 0 ? "1" : ticks.ToString("x");
+}
+var assetVer = AssetVersion();
+string Versioned(string html) => html
+    .Replace("href=\"/app.css\"", "href=\"/app.css?v=" + assetVer + "\"")
+    .Replace("src=\"/app.js\"", "src=\"/app.js?v=" + assetVer + "\"")
+    .Replace("src=\"/api.js\"", "src=\"/api.js?v=" + assetVer + "\"");
+app.MapGet("/", () =>
+{
+    var idx = Path.Combine(root, "wwwroot", "index.html");
+    return Results.Content(Versioned(File.ReadAllText(idx)), "text/html; charset=utf-8");
+});
+app.MapGet("/login.html", () =>
+{
+    var lg = Path.Combine(root, "wwwroot", "login.html");
+    return Results.Content(Versioned(File.ReadAllText(lg)), "text/html; charset=utf-8");
+});
+
+// owner-only cleanup of rows created by automated tests; refuses to run without the key
+app.MapPost("/api/admin/cleanup-test-data", (HttpContext ctx) =>
+{
+    var key = ctx.Request.Headers["X-Cleanup-Key"].ToString();
+    var expected = Environment.GetEnvironmentVariable("ADMIN_PASSWORD") ?? adminPassword;
+    if (string.IsNullOrWhiteSpace(key) || key != expected)
+        return Results.Json(new { error = "مفتاح التنظيف غير صحيح" }, statusCode: 403);
+    var dry = ctx.Request.Query["dry"].ToString() == "1";
+    var counts = Db.CleanupTestData(dry);
+    return Results.Json(new { dry, deleted = counts });
+});
+
 app.MapGet("/api/me", () => Results.Json(new { username = "admin", name = "مدير العيادة", role = "owner", demoMode = true }));
 
 app.MapGet("/api/health", () => Results.Json(new { ok = true, time = DateTime.Now.ToString("s") }));
