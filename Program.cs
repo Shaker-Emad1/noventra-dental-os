@@ -9,6 +9,19 @@ var app = builder.Build();
 var root = app.Environment.ContentRootPath;
 var dataDir = Environment.GetEnvironmentVariable("DENTAL_DATA_DIR");
 if (string.IsNullOrEmpty(dataDir)) dataDir = Path.Combine(root, "App_Data");
+try
+{
+    Directory.CreateDirectory(dataDir);
+    var probe = Path.Combine(dataDir, ".write-test");
+    File.WriteAllText(probe, "ok");
+    File.Delete(probe);
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "App_Data not writable, falling back to temp dir");
+    dataDir = Path.Combine(Path.GetTempPath(), "noventra-dental");
+    Directory.CreateDirectory(dataDir);
+}
 var dbPath = Path.Combine(dataDir, "dental.db");
 var seedPath = Path.Combine(root, "seed.json");
 if (!File.Exists(seedPath)) seedPath = Path.Combine(AppContext.BaseDirectory, "seed.json");
@@ -19,16 +32,14 @@ Db.Init(dbPath, seedPath, adminPassword);
 app.Logger.LogInformation("DB at {db}", dbPath);
 
 var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = false };
-app.UseDefaultFiles();
-app.UseStaticFiles();
-
 string Token(HttpContext ctx) => ctx.Request.Cookies["noventra_session"] ?? "";
 bool Authed(HttpContext ctx) => Security.ValidSession(Token(ctx));
 
 app.Use(async (ctx, next) =>
 {
     var path = ctx.Request.Path.Value ?? "/";
-    var isPublic = path.StartsWith("/login") || path.StartsWith("/api/login") || path.StartsWith("/api/health") || path.StartsWith("/css") || path.StartsWith("/fonts") || path.StartsWith("/favicon");
+    var isPublic = path.StartsWith("/login") || path.StartsWith("/api/login") || path.StartsWith("/api/health")
+        || path == "/app.css" || path == "/app.js" || path == "/api.js" || path.StartsWith("/assets/") || path.StartsWith("/favicon");
     if (isPublic) { await next(); return; }
     if (!Authed(ctx))
     {
@@ -37,6 +48,9 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.MapGet("/api/health", () => Results.Json(new { ok = true, time = DateTime.Now.ToString("s") }));
 
