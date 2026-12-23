@@ -782,6 +782,10 @@ display:flex;align-items:center;justify-content:center;font-size:17px;font-weigh
 .dash-rise{animation:dashRise .6s cubic-bezier(.22,1,.36,1) backwards;animation-delay:var(--d,0ms)}
 @keyframes dashRise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 @keyframes dashPulse{0%,100%{box-shadow:0 0 0 0 rgba(43,179,163,.55)}50%{box-shadow:0 0 0 8px rgba(43,179,163,0)}}
+/* الصورة الكبيرة في الهيرو كانت بتتكرر في كل شاشة وبتزقّ تايملاين اليوم لتحت: اتشالت،
+   وباقي صور الأقسام الصغيرة زي ما هي */
+.dash-hero{grid-template-columns:minmax(0,1fr)!important}
+.dash-hero>.dash-photo{display:none!important}
 .dash-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);overflow:hidden;
 background:linear-gradient(120deg,var(--petrol) 55%,#12505F);border-radius:24px;color:#fff;
 box-shadow:0 30px 54px -30px rgba(14,58,69,.65)}
