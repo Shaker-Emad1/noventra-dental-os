@@ -314,7 +314,8 @@
     var d = S.txDrawer || {};
     var amount = intv("txPayAmt");
     var invNow = (window.TX_INVOICES || []).filter(function (x) { return x.no === d.no; })[0];
-    var dueNow = invNow ? Math.max(0, Number(invNow.total || 0) - Number(invNow.paid || 0)) : null;
+    var dueNow = null;
+    if (invNow && typeof txInvTotals === "function") { try { dueNow = Number(txInvTotals(invNow).due || 0); } catch (e) { dueNow = null; } }
     if (dueNow === null || isNaN(dueNow)) dueNow = Number(d.remaining || 0);
     if (!(amount > 0)) { showErr("أدخل مبلغًا أكبر من صفر", document.getElementById("txPayForm")); return; }
     if (amount > dueNow) { showErr("المبلغ أكبر من المتبقي (" + money(dueNow) + " ج.م)", document.getElementById("txPayForm")); return; }
