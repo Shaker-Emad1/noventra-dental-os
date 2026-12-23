@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
         foreach (var d in root.GetProperty("doctors").EnumerateArray())
             Run("INSERT INTO doctors(id,ar,en,spec_ar,spec_en,chair) VALUES($i,$a,$e,$sa,$se,$c)",
                 ("$i", d.GetProperty("id").GetInt32()), ("$a", d.GetProperty("ar").GetString()), ("$e", Str(d, "en")),
-                ("$sa", Str(d, "specAr")), ("$se", Str(d, "specEn")), ("$c", d.TryGetProperty("chair", out var ch) && ch.ValueKind == JsonValueKind.Number ? ch.GetInt32() : DBNull.Value));
+                ("$sa", Str(d, "specAr")), ("$se", Str(d, "specEn")), ("$c", d.TryGetProperty("chair", out var ch) && ch.ValueKind == JsonValueKind.Number ? (object)ch.GetInt32() : DBNull.Value));
 
         foreach (var ch in root.GetProperty("chairs").EnumerateArray())
             Run("INSERT INTO chairs(no,label_ar) VALUES($n,$l)", ("$n", ch.GetProperty("no").GetInt32()), ("$l", Str(ch, "labelAr")));

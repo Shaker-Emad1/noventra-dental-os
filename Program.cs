@@ -293,7 +293,7 @@ app.MapPost("/api/invoices", async (HttpContext ctx) =>
             cmd.Parameters.AddWithValue("$t", (object)Num(it, "tooth") ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$q", Num(it, "qty") ?? 1);
             cmd.Parameters.AddWithValue("$x", price);
-            cmd.Parameters.AddWithValue("$pl", planId > 0 ? planId : DBNull.Value);
+            cmd.Parameters.AddWithValue("$pl", planId > 0 ? (object)planId : DBNull.Value);
             cmd.ExecuteNonQuery();
             if (planId > 0)
             {
