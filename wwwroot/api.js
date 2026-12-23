@@ -203,7 +203,7 @@
             '<button type="submit" class="dash-btn solid">' + ic("check") + (isEdit ? "حفظ التعديل" : "إضافة المريض") + "</button>" +
             '<button type="button" class="dash-btn line" data-pat-close>' + ic("x") + "إلغاء</button>" +
           "</div></form></div></aside>";
-    document.body.appendChild(wrap);
+    (el("stage") || document.body).appendChild(wrap);
     if (window.animateDrawer) animateDrawer();
     wrap.querySelectorAll("[data-pat-close]").forEach(function (b) { b.addEventListener("click", function () { wrap.remove(); }); });
     el("patForm").addEventListener("submit", async function (ev) {
@@ -376,7 +376,7 @@
       '<button type="button" class="dash-close" data-plan-close aria-label="إغلاق">' + ic("x") + "</button></div>" +
       (rows || '<div class="tx-empty" style="margin-top:18px"><div class="t">لا خطوات بعد</div><div class="s">اربط علاجًا من الكتالوج ليبدأ العلاج.</div></div>') +
       '<div class="dash-dr-acts" style="margin-top:18px"><button type="button" class="dash-btn line" data-plan-close>' + ic("x") + "إغلاق</button></div></div></aside>";
-    document.body.appendChild(wrap);
+    (el("stage") || document.body).appendChild(wrap);
     if (window.animateDrawer) animateDrawer();
     wrap.querySelectorAll("[data-plan-close]").forEach(function (b) { b.addEventListener("click", function () { wrap.remove(); }); });
     wrap.querySelectorAll("[data-plan-del]").forEach(function (b) {
