@@ -2386,6 +2386,12 @@ border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:800;margin-top
 .dash-kpi.k-aqua .ic-disc{background:var(--aqua-soft);color:var(--aqua-ink)}
 .dash-kpi.k-petrol .ic-disc{background:var(--slate-soft);color:var(--petrol)}
 
+
+/* variant overrides need the same specificity as the design's own rules */
+.dash-kpi.k-aqua,.dash-kpi.k-petrol,.dash-kpi.k-green,.dash-kpi.k-coral,.dash-kpi.k-amber{
+ background:var(--panel);color:var(--petrol);border:1.5px solid var(--line)}
+.dash-kpi.k-aqua .s,.dash-kpi.k-petrol .s,.dash-kpi.k-green .s,.dash-kpi.k-coral .s,.dash-kpi.k-amber .s{color:var(--muted2)}
+
 html,body{max-width:100%}
 body{overflow-x:hidden}
 .rail-toggle{display:none}

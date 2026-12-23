@@ -189,6 +189,10 @@
     });
   }
 
+  try {
+    new MutationObserver(function () { railDrawer(); }).observe(document.documentElement, { childList: true, subtree: true });
+  } catch (e) {}
+
   function postRender() {
     railDrawer();
     patientBar();
@@ -492,6 +496,7 @@
       S.dashFilter = "all";
       booted = true;
       renderAll(true);
+      postRender();
     } catch (e) {
       if (String(e.message) !== "unauth") console.error(e);
     }
