@@ -4,8 +4,8 @@
   var curPatient = null, booted = false;
 
   function el(id) { return document.getElementById(id); }
-  function showErr(msg) {
-    var form = document.querySelector(".dash-drawer .book-form");
+  function showErr(msg, form) {
+    form = form || document.querySelector(".dash-drawer .book-form");
     if (form) {
       var box = form.querySelector(".inline-err");
       if (!box) {
@@ -19,6 +19,37 @@
     }
     toast(msg);
   }
+  function setBusy(form, on) {
+    if (!form) return;
+    var b = form.querySelector('button[type="submit"]');
+    if (!b) return;
+    if (on) {
+      if (!b.getAttribute("data-label")) b.setAttribute("data-label", b.textContent.trim());
+      b.disabled = true; b.classList.add("is-busy");
+      b.textContent = "جارٍ الحفظ…";
+    } else {
+      b.disabled = false; b.classList.remove("is-busy");
+      var l = b.getAttribute("data-label"); if (l) b.textContent = l;
+    }
+  }
+  function okMsg(form, msg) {
+    if (!form) return;
+    var box = form.querySelector(".inline-ok");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "inline-ok";
+      box.setAttribute("role", "status");
+      box.style.cssText = "margin:0 0 12px;padding:11px 14px;border-radius:12px;background:var(--green-soft,#CDEEDF);color:var(--petrol,#0E3A45);font-weight:700;font-size:15px";
+      form.insertBefore(box, form.firstChild);
+    }
+    box.textContent = msg;
+  }
+  function clearErr(form) {
+    if (!form) return;
+    var b = form.querySelector(".inline-err"); if (b) b.remove();
+    var o = form.querySelector(".inline-ok"); if (o) o.remove();
+  }
+  function money(n) { return Number(n || 0).toLocaleString("en-US"); }
   function val(id) { var e = el(id); return e ? e.value : ""; }
   function intv(id) { var v = parseInt(val(id), 10); return isNaN(v) ? null : v; }
 
@@ -268,7 +299,11 @@
   handlers.txPayForm = async function () {
     var d = S.txDrawer || {};
     var amount = intv("txPayAmt");
-    if (!(amount > 0)) { toast("أدخل مبلغًا صحيحًا"); return; }
+    var invNow = (window.TX_INVOICES || []).filter(function (x) { return x.no === d.no; })[0];
+    var dueNow = invNow ? Math.max(0, Number(invNow.total || 0) - Number(invNow.paid || 0)) : null;
+    if (dueNow === null || isNaN(dueNow)) dueNow = Number(d.remaining || 0);
+    if (!(amount > 0)) { showErr("أدخل مبلغًا أكبر من صفر", document.getElementById("txPayForm")); return; }
+    if (amount > dueNow) { showErr("المبلغ أكبر من المتبقي (" + money(dueNow) + " ج.م)", document.getElementById("txPayForm")); return; }
     var r = await api("/api/payments", { invoiceNo: d.no, amount: amount, method: d.method || "cash" });
     await reload();
     S.txTab = "invoices"; S.txInvFilter = "all";
@@ -294,8 +329,11 @@
   handlers.stMoveForm = async function () {
     var d = S.stDrawer || {};
     var qty = intv("stQty");
-    if (!(qty > 0)) { toast("أدخل كمية صحيحة أكبر من صفر"); return; }
+    var form = document.getElementById("stMoveForm");
+    if (qty === null || qty === 0) { showErr("أدخل كمية أكبر من صفر", form); return; }
+    if (qty < 0) { showErr("الكمية لا تكون سالبة — اكتب رقمًا موجبًا", form); return; }
     var item = invById(d.item);
+    if (d.mtype === "out" && item && qty > Number(item.qty || 0)) { showErr("الكمية المطلوبة أكبر من المتاح (" + money(item.qty) + ")", form); return; }
     var reason = val("stReason").trim() || (d.mtype === "in" ? "استلام من المورد" : "استهلاك في " + stLinkAr(item));
     var r = await api("/api/inventory/moves", { itemId: d.item, type: d.mtype, qty: qty, reason: reason });
     S.stDrawer = null; S.stTab = "stock";
@@ -320,7 +358,12 @@
     var h = handlers[id];
     if (!h) return;
     e.preventDefault(); e.stopPropagation();
-    try { await h(); } catch (err) { showErr(err.message || "تعذر حفظ البيانات"); }
+    var form = e.target;
+    form.setAttribute("novalidate", "novalidate");
+    clearErr(form);
+    setBusy(form, true);
+    try { await h(); } catch (err) { showErr(err.message || "تعذر حفظ البيانات", form); }
+    finally { setBusy(form, false); }
   }, true);
 
   /* appointment status actions */
