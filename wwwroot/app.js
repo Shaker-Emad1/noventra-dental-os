@@ -3126,8 +3126,13 @@ function repReportsTab() {
   var done = list.filter(function (a) {
     return a.status === "completed";
   });
-  var revenue = done.reduce(function (s, a) {
-    return s + PROC[a.proc].price;
+  var revenue = (TX_INVOICES || []).filter(function (i) {
+    return i.issued >= r.from && i.issued <= r.to;
+  }).reduce(function (s, i) {
+    var sub = (i.items || []).reduce(function (x, it) {
+      return x + (it.price != null ? it.price : PROC[it.proc].price) * it.qty;
+    }, 0);
+    return s + sub - (i.discount || 0);
   }, 0);
   var collected = repCollected(list, r);
   var collectPct = revenue ? Math.round(collected / revenue * 100) : 0;
