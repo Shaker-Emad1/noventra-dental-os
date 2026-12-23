@@ -31,3 +31,5 @@ dotnet run
 `GET /api/state?patient=P-0148` · `POST /api/patients` · `PUT /api/patients/{id}` · `POST /api/appointments` · `POST /api/appointments/{id}/status` · `POST /api/procedures` · `POST /api/plans` · `POST /api/invoices` · `POST /api/payments` · `POST /api/inventory/moves` · `POST /api/inventory/items` · `POST /api/expenses` · `GET /api/health`
 
 الحماية: كوكي جلسة HttpOnly + كلمة مرور admin مُهشَّرة (PBKDF2-SHA256, 100k تكرار).
+
+> **Auth متعطّل مؤقتًا (demo mode).** الموقع بيفتح على لوحة التحكم مباشرة و`GET /api/me` بيرجّع المالك على طول، عشان صاحب المنتج يعرضه على العيادات من غير تسجيل دخول. صفحة `/login.html` و`POST /api/login` موجودين كمرجع لكن مش مستخدمين. لإعادة تشغيل الحماية: اضبط متغير البيئة `DEMO_MODE=0` على الاستضافة (الباسورد وقتها هو `ADMIN_PASSWORD`).

@@ -32,12 +32,17 @@ Db.Init(dbPath, seedPath, adminPassword);
 app.Logger.LogInformation("DB at {db}", dbPath);
 
 var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = false };
+var demoEnv = Environment.GetEnvironmentVariable("DEMO_MODE");
+var demoMode = !(demoEnv == "0" || string.Equals(demoEnv, "false", StringComparison.OrdinalIgnoreCase));
+app.Logger.LogInformation("Demo mode (auth disabled): {demo}", demoMode);
+
 string Token(HttpContext ctx) => ctx.Request.Cookies["noventra_session"] ?? "";
 bool Authed(HttpContext ctx) => Security.ValidSession(Token(ctx));
 
 app.Use(async (ctx, next) =>
 {
     var path = ctx.Request.Path.Value ?? "/";
+    if (demoMode) { await next(); return; }
     var isPublic = path.StartsWith("/login") || path.StartsWith("/api/login") || path.StartsWith("/api/health")
         || path == "/app.css" || path == "/app.js" || path == "/api.js" || path.StartsWith("/assets/") || path.StartsWith("/favicon");
     if (isPublic) { await next(); return; }
@@ -51,6 +56,8 @@ app.Use(async (ctx, next) =>
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+app.MapGet("/api/me", () => Results.Json(new { username = "admin", name = "مدير العيادة", role = "owner", demoMode = true }));
 
 app.MapGet("/api/health", () => Results.Json(new { ok = true, time = DateTime.Now.ToString("s") }));
 
