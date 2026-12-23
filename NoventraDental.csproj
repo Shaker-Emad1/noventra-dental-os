@@ -11,6 +11,6 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="seed.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="seed.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
