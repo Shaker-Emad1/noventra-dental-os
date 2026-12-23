@@ -1,0 +1,433 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using NoventraDental;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
+var app = builder.Build();
+
+var root = app.Environment.ContentRootPath;
+var dataDir = Environment.GetEnvironmentVariable("DENTAL_DATA_DIR");
+if (string.IsNullOrEmpty(dataDir)) dataDir = Path.Combine(root, "App_Data");
+var dbPath = Path.Combine(dataDir, "dental.db");
+var seedPath = Path.Combine(root, "seed.json");
+if (!File.Exists(seedPath)) seedPath = Path.Combine(AppContext.BaseDirectory, "seed.json");
+var adminPassword = Environment.GetEnvironmentVariable("ADMIN_PASSWORD");
+if (string.IsNullOrEmpty(adminPassword)) adminPassword = "Noventra@2026";
+
+Db.Init(dbPath, seedPath, adminPassword);
+app.Logger.LogInformation("DB at {db}", dbPath);
+
+var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = false };
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+string Token(HttpContext ctx) => ctx.Request.Cookies["noventra_session"] ?? "";
+bool Authed(HttpContext ctx) => Security.ValidSession(Token(ctx));
+
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path.Value ?? "/";
+    var isPublic = path.StartsWith("/login") || path.StartsWith("/api/login") || path.StartsWith("/api/health") || path.StartsWith("/css") || path.StartsWith("/fonts") || path.StartsWith("/favicon");
+    if (isPublic) { await next(); return; }
+    if (!Authed(ctx))
+    {
+        if (path.StartsWith("/api/")) { ctx.Response.StatusCode = 401; await ctx.Response.WriteAsJsonAsync(new { error = "unauthorized" }); return; }
+        ctx.Response.Redirect("/login.html"); return;
+    }
+    await next();
+});
+
+app.MapGet("/api/health", () => Results.Json(new { ok = true, time = DateTime.Now.ToString("s") }));
+
+app.MapPost("/api/login", async (HttpContext ctx) =>
+{
+    var body = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var user = body.TryGetProperty("username", out var u) ? u.GetString() : "";
+    var pass = body.TryGetProperty("password", out var p) ? p.GetString() : "";
+    if (!string.Equals(user, "admin", StringComparison.OrdinalIgnoreCase) || !Security.Check(pass ?? ""))
+        return Results.Json(new { error = "بيانات الدخول غير صحيحة" }, statusCode: 401);
+    var token = Security.NewSession();
+    ctx.Response.Cookies.Append("noventra_session", token, new CookieOptions
+    {
+        HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = ctx.Request.IsHttps,
+        Expires = DateTimeOffset.UtcNow.AddDays(14), Path = "/"
+    });
+    return Results.Json(new { ok = true });
+});
+
+app.MapPost("/api/logout", (HttpContext ctx) =>
+{
+    Security.DropSession(Token(ctx));
+    ctx.Response.Cookies.Delete("noventra_session");
+    return Results.Json(new { ok = true });
+});
+
+app.MapGet("/api/state", (HttpContext ctx) =>
+{
+    var pid = ctx.Request.Query["patient"].ToString();
+    var state = State.Build(string.IsNullOrWhiteSpace(pid) ? null : pid);
+    return Results.Json(state, jsonOpts);
+});
+
+app.MapPost("/api/patients", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    using var c = Db.Open();
+    string id;
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.CommandText = "SELECT COALESCE(MAX(CAST(SUBSTR(id,3) AS INTEGER)),0)+1 FROM patients";
+        id = "P-" + ((long)cmd.ExecuteScalar()).ToString("0000");
+    }
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.CommandText = @"INSERT INTO patients(id,ar,en,age,phone,blood,allergy,registered,notes)
+                            VALUES($i,$a,$e,$g,$p,$b,$al,$r,$n)";
+        cmd.Parameters.AddWithValue("$i", id);
+        cmd.Parameters.AddWithValue("$a", Str(b, "ar") ?? "");
+        cmd.Parameters.AddWithValue("$e", Str(b, "en") ?? Str(b, "ar") ?? "");
+        cmd.Parameters.AddWithValue("$g", Num(b, "age") ?? 30);
+        cmd.Parameters.AddWithValue("$p", Str(b, "phone") ?? "");
+        cmd.Parameters.AddWithValue("$b", Str(b, "blood") ?? "—");
+        cmd.Parameters.AddWithValue("$al", (object)Str(b, "allergy") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$r", Db.TodayIso());
+        cmd.Parameters.AddWithValue("$n", (object)Str(b, "notes") ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+    return Results.Json(new { ok = true, id });
+});
+
+app.MapPut("/api/patients/{id}", async (string id, HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    using var c = Db.Open();
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = @"UPDATE patients SET ar=COALESCE($a,ar), en=COALESCE($e,en), age=COALESCE($g,age),
+                        phone=COALESCE($p,phone), blood=COALESCE($b,blood), allergy=$al, notes=COALESCE($n,notes) WHERE id=$i";
+    cmd.Parameters.AddWithValue("$a", (object)Str(b, "ar") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$e", (object)Str(b, "en") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$g", (object)Num(b, "age") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$p", (object)Str(b, "phone") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$b", (object)Str(b, "blood") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$al", b.TryGetProperty("allergy", out _) ? ((object)Str(b, "allergy") ?? DBNull.Value) : DBNull.Value);
+    cmd.Parameters.AddWithValue("$n", (object)Str(b, "notes") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$i", id);
+    cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = true, id });
+});
+
+app.MapPost("/api/appointments", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    using var c = Db.Open();
+    var patientId = Str(b, "patientId");
+    if (string.IsNullOrEmpty(patientId))
+    {
+        // create patient on the fly
+        using var mk = c.CreateCommand();
+        mk.CommandText = "SELECT COALESCE(MAX(CAST(SUBSTR(id,3) AS INTEGER)),0)+1 FROM patients";
+        patientId = "P-" + ((long)mk.ExecuteScalar()).ToString("0000");
+        using var ins = c.CreateCommand();
+        ins.CommandText = "INSERT INTO patients(id,ar,en,age,phone,blood,allergy,registered) VALUES($i,$a,$e,30,$p,'—',$al,$r)";
+        ins.Parameters.AddWithValue("$i", patientId);
+        ins.Parameters.AddWithValue("$a", Str(b, "patientAr") ?? "");
+        ins.Parameters.AddWithValue("$e", Str(b, "patientEn") ?? Str(b, "patientAr") ?? "");
+        ins.Parameters.AddWithValue("$p", Str(b, "phone") ?? "");
+        ins.Parameters.AddWithValue("$al", (object)Str(b, "allergy") ?? DBNull.Value);
+        ins.Parameters.AddWithValue("$r", Db.TodayIso());
+        ins.ExecuteNonQuery();
+    }
+    string apptId;
+    using (var mk = c.CreateCommand())
+    {
+        mk.CommandText = "SELECT COALESCE(MAX(CAST(SUBSTR(id,3) AS INTEGER)),0)+1 FROM appointments";
+        apptId = "A-" + ((long)mk.ExecuteScalar()).ToString("0000");
+    }
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.CommandText = @"INSERT INTO appointments(id,date,time,patient_id,doctor_id,proc_key,tooth,chair,status,paid,method,duration,notes,created_at)
+                            VALUES($i,$d,$t,$p,$dr,$pr,$th,$ch,'confirmed',0,NULL,$du,$n,$ca)";
+        cmd.Parameters.AddWithValue("$i", apptId);
+        cmd.Parameters.AddWithValue("$d", Str(b, "date") ?? Db.TodayIso());
+        cmd.Parameters.AddWithValue("$t", Str(b, "time") ?? "10:00");
+        cmd.Parameters.AddWithValue("$p", patientId);
+        cmd.Parameters.AddWithValue("$dr", Num(b, "doctorId") ?? 1);
+        cmd.Parameters.AddWithValue("$pr", Str(b, "proc") ?? "check");
+        cmd.Parameters.AddWithValue("$th", (object)Num(b, "tooth") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ch", (object)Num(b, "chair") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$du", Num(b, "duration") ?? 30);
+        cmd.Parameters.AddWithValue("$n", (object)Str(b, "notes") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
+        cmd.ExecuteNonQuery();
+    }
+    return Results.Json(new { ok = true, id = apptId, patientId });
+});
+
+app.MapPost("/api/appointments/{id}/status", async (string id, HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var status = Str(b, "status") ?? "confirmed";
+    using var c = Db.Open();
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = "UPDATE appointments SET status=$s WHERE id=$i";
+    cmd.Parameters.AddWithValue("$s", status);
+    cmd.Parameters.AddWithValue("$i", id);
+    var n = cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = n > 0, id, status });
+});
+
+app.MapPost("/api/procedures", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var key = Str(b, "key");
+    if (string.IsNullOrWhiteSpace(key)) key = "custom" + DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString("x");
+    using var c = Db.Open();
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = @"INSERT INTO procedures(key,ar,en,price,duration,category,icon,cls,description,active,tooth_required)
+                        VALUES($k,$a,$e,$p,$d,$c,$i,$cl,$ds,$ac,$tr)
+                        ON CONFLICT(key) DO UPDATE SET ar=$a,en=$e,price=$p,duration=$d,category=$c,description=$ds,active=$ac,tooth_required=$tr";
+    cmd.Parameters.AddWithValue("$k", key);
+    cmd.Parameters.AddWithValue("$a", Str(b, "ar") ?? key);
+    cmd.Parameters.AddWithValue("$e", Str(b, "en") ?? Str(b, "ar") ?? key);
+    cmd.Parameters.AddWithValue("$p", Num(b, "price") ?? 0);
+    cmd.Parameters.AddWithValue("$d", Num(b, "duration") ?? 30);
+    cmd.Parameters.AddWithValue("$c", Str(b, "category") ?? "cons");
+    cmd.Parameters.AddWithValue("$i", Str(b, "icon") ?? "tooth");
+    cmd.Parameters.AddWithValue("$cl", Str(b, "cls") ?? "");
+    cmd.Parameters.AddWithValue("$ds", Str(b, "desc") ?? "");
+    cmd.Parameters.AddWithValue("$ac", b.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.True ? 1 : (b.TryGetProperty("active", out var a2) && a2.ValueKind == JsonValueKind.False ? 0 : 1));
+    cmd.Parameters.AddWithValue("$tr", b.TryGetProperty("toothRequired", out var t) && t.ValueKind == JsonValueKind.True ? 1 : 0);
+    cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = true, key });
+});
+
+app.MapPost("/api/plans", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var patientId = Str(b, "patientId");
+    var proc = Str(b, "proc");
+    using var c = Db.Open();
+    double price = Num(b, "price") ?? 0;
+    if (price == 0)
+    {
+        using var pc = c.CreateCommand();
+        pc.CommandText = "SELECT price FROM procedures WHERE key=$k";
+        pc.Parameters.AddWithValue("$k", proc);
+        price = Convert.ToDouble(pc.ExecuteScalar() ?? 0.0);
+    }
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = @"INSERT INTO plan_items(patient_id,proc_key,tooth,state,planned_date,price,doctor_id,invoiced,created_at)
+                        VALUES($p,$pr,$t,'approved',$d,$x,$dr,0,$ca)";
+    cmd.Parameters.AddWithValue("$p", patientId);
+    cmd.Parameters.AddWithValue("$pr", proc);
+    cmd.Parameters.AddWithValue("$t", (object)Num(b, "tooth") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$d", Str(b, "plannedDate") ?? Db.TodayIso());
+    cmd.Parameters.AddWithValue("$x", price);
+    cmd.Parameters.AddWithValue("$dr", Num(b, "doctorId") ?? 1);
+    cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
+    cmd.ExecuteNonQuery();
+    long id;
+    using (var q = c.CreateCommand()) { q.CommandText = "SELECT last_insert_rowid()"; id = (long)q.ExecuteScalar(); }
+    return Results.Json(new { ok = true, id });
+});
+
+app.MapPut("/api/plans/{id}", async (long id, HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    using var c = Db.Open();
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = "UPDATE plan_items SET state=COALESCE($s,state) WHERE id=$i";
+    cmd.Parameters.AddWithValue("$s", (object)Str(b, "state") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$i", id);
+    cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = true, id });
+});
+
+app.MapPost("/api/invoices", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var patientId = Str(b, "patientId");
+    using var c = Db.Open();
+    int year = DateTime.Now.Year;
+    string no;
+    using (var q = c.CreateCommand())
+    {
+        q.CommandText = "SELECT COALESCE(MAX(CAST(SUBSTR(no,10) AS INTEGER)),0)+1 FROM invoices WHERE no LIKE $p";
+        q.Parameters.AddWithValue("$p", $"INV-{year}-%");
+        no = $"INV-{year}-" + ((long)q.ExecuteScalar()).ToString("0000");
+    }
+    using var tx = c.BeginTransaction();
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO invoices(no,patient_id,issued,due,discount,plan_linked,created_at) VALUES($n,$p,$i,$d,$ds,1,$ca)";
+        cmd.Parameters.AddWithValue("$n", no);
+        cmd.Parameters.AddWithValue("$p", patientId);
+        cmd.Parameters.AddWithValue("$i", Db.TodayIso());
+        cmd.Parameters.AddWithValue("$d", Str(b, "due") ?? Db.TodayIso());
+        cmd.Parameters.AddWithValue("$ds", Num(b, "discount") ?? 0);
+        cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
+        cmd.ExecuteNonQuery();
+    }
+    if (b.TryGetProperty("items", out var items))
+    {
+        foreach (var it in items.EnumerateArray())
+        {
+            long planId = (long)(Num(it, "planId") ?? 0);
+            double price = Num(it, "price") ?? 0;
+            if (planId > 0)
+            {
+                using var pq = c.CreateCommand();
+                pq.Transaction = tx;
+                pq.CommandText = "SELECT price FROM plan_items WHERE id=$i";
+                pq.Parameters.AddWithValue("$i", planId);
+                var v = pq.ExecuteScalar();
+                if (v != null) price = Convert.ToDouble(v);
+            }
+            using var cmd = c.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT INTO invoice_items(invoice_no,proc_key,tooth,qty,price,plan_item_id) VALUES($n,$pr,$t,$q,$x,$pl)";
+            cmd.Parameters.AddWithValue("$n", no);
+            cmd.Parameters.AddWithValue("$pr", Str(it, "proc") ?? "check");
+            cmd.Parameters.AddWithValue("$t", (object)Num(it, "tooth") ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$q", Num(it, "qty") ?? 1);
+            cmd.Parameters.AddWithValue("$x", price);
+            cmd.Parameters.AddWithValue("$pl", planId > 0 ? planId : DBNull.Value);
+            cmd.ExecuteNonQuery();
+            if (planId > 0)
+            {
+                using var up = c.CreateCommand();
+                up.Transaction = tx;
+                up.CommandText = "UPDATE plan_items SET invoiced=1 WHERE id=$i";
+                up.Parameters.AddWithValue("$i", planId);
+                up.ExecuteNonQuery();
+            }
+        }
+    }
+    tx.Commit();
+    return Results.Json(new { ok = true, no });
+});
+
+app.MapPost("/api/payments", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var no = Str(b, "invoiceNo");
+    var amount = Num(b, "amount") ?? 0;
+    var method = Str(b, "method") ?? "cash";
+    using var c = Db.Open();
+    double due;
+    using (var q = c.CreateCommand())
+    {
+        q.CommandText = @"SELECT (SELECT COALESCE(SUM(price*qty),0) FROM invoice_items WHERE invoice_no=$n) - discount -
+                          (SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_no=$n) FROM invoices WHERE no=$n";
+        q.Parameters.AddWithValue("$n", no);
+        var v = q.ExecuteScalar();
+        if (v == null) return Results.Json(new { error = "الفاتورة غير موجودة" }, statusCode: 404);
+        due = Convert.ToDouble(v);
+    }
+    if (amount <= 0 || amount > due + 0.001)
+        return Results.Json(new { error = $"المبلغ يجب أن يكون بين 1 و{due:0}" }, statusCode: 400);
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.CommandText = "INSERT INTO payments(invoice_no,paid_at,method,amount,created_at) VALUES($n,$d,$m,$a,$ca)";
+        cmd.Parameters.AddWithValue("$n", no);
+        cmd.Parameters.AddWithValue("$d", Db.TodayIso());
+        cmd.Parameters.AddWithValue("$m", method);
+        cmd.Parameters.AddWithValue("$a", amount);
+        cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
+        cmd.ExecuteNonQuery();
+    }
+    return Results.Json(new { ok = true, remaining = due - amount });
+});
+
+app.MapPost("/api/inventory/moves", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var itemId = Str(b, "itemId");
+    var type = Str(b, "type") ?? "out";
+    var qty = (int)(Num(b, "qty") ?? 0);
+    var reason = Str(b, "reason") ?? "";
+    using var c = Db.Open();
+    int cur;
+    using (var q = c.CreateCommand())
+    {
+        q.CommandText = "SELECT qty FROM inventory_items WHERE id=$i";
+        q.Parameters.AddWithValue("$i", itemId);
+        var v = q.ExecuteScalar();
+        if (v == null) return Results.Json(new { error = "الصنف غير موجود" }, statusCode: 404);
+        cur = Convert.ToInt32(v);
+    }
+    if (qty <= 0) return Results.Json(new { error = "الكمية يجب أن تكون أكبر من صفر" }, statusCode: 400);
+    if (type == "out" && qty > cur) return Results.Json(new { error = $"الصادر أكبر من الرصيد المتاح ({cur})" }, statusCode: 400);
+    using var tx = c.BeginTransaction();
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.Transaction = tx;
+        cmd.CommandText = "UPDATE inventory_items SET qty = qty + $d WHERE id=$i";
+        cmd.Parameters.AddWithValue("$d", type == "in" ? qty : -qty);
+        cmd.Parameters.AddWithValue("$i", itemId);
+        cmd.ExecuteNonQuery();
+    }
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO stock_movements(item_id,type,qty,moved_at,reason,created_at) VALUES($i,$t,$q,$d,$r,$ca)";
+        cmd.Parameters.AddWithValue("$i", itemId);
+        cmd.Parameters.AddWithValue("$t", type);
+        cmd.Parameters.AddWithValue("$q", qty);
+        cmd.Parameters.AddWithValue("$d", Db.TodayIso());
+        cmd.Parameters.AddWithValue("$r", reason);
+        cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
+        cmd.ExecuteNonQuery();
+    }
+    tx.Commit();
+    return Results.Json(new { ok = true, qty = type == "in" ? cur + qty : cur - qty });
+});
+
+app.MapPost("/api/inventory/items", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    var id = Str(b, "id");
+    if (string.IsNullOrWhiteSpace(id)) id = "item" + DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString("x");
+    using var c = Db.Open();
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = @"INSERT INTO inventory_items(id,ar,en,category,icon,cls,qty,min_qty,unit_ar,unit_en,expiry,proc_key,usage_note)
+                        VALUES($i,$a,$e,$c,$ic,'aq',$q,$m,$ua,$ue,$ex,$pr,$us)";
+    cmd.Parameters.AddWithValue("$i", id);
+    cmd.Parameters.AddWithValue("$a", Str(b, "ar") ?? id);
+    cmd.Parameters.AddWithValue("$e", Str(b, "en") ?? Str(b, "ar") ?? id);
+    cmd.Parameters.AddWithValue("$c", Str(b, "category") ?? "cons");
+    cmd.Parameters.AddWithValue("$ic", Str(b, "icon") ?? "box");
+    cmd.Parameters.AddWithValue("$q", Num(b, "qty") ?? 0);
+    cmd.Parameters.AddWithValue("$m", Num(b, "min") ?? 0);
+    cmd.Parameters.AddWithValue("$ua", Str(b, "unitAr") ?? "وحدة");
+    cmd.Parameters.AddWithValue("$ue", Str(b, "unitEn") ?? "unit");
+    cmd.Parameters.AddWithValue("$ex", Str(b, "expiry") ?? "—");
+    cmd.Parameters.AddWithValue("$pr", (object)Str(b, "proc") ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$us", Str(b, "use") ?? "");
+    cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = true, id });
+});
+
+app.MapPost("/api/expenses", async (HttpContext ctx) =>
+{
+    var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    using var c = Db.Open();
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = "INSERT INTO expenses(spent_at,category,description,amount,created_at) VALUES($d,$c,$ds,$a,$ca)";
+    cmd.Parameters.AddWithValue("$d", Str(b, "date") ?? Db.TodayIso());
+    cmd.Parameters.AddWithValue("$c", Str(b, "category") ?? "مصاريف");
+    cmd.Parameters.AddWithValue("$ds", Str(b, "description") ?? "");
+    cmd.Parameters.AddWithValue("$a", Num(b, "amount") ?? 0);
+    cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
+    cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = true });
+});
+
+app.Run();
+
+static string Str(JsonElement e, string name) =>
+    e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+static double? Num(JsonElement e, string name) =>
+    e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : (double?)null;

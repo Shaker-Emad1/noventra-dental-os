@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOVENTRA Dental OS — الدخول</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--teal:#0E7C86;--petrol:#0B3A44;--paper:#F6F7F5;--line:#DCE3E1;--coral:#E4634A}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--paper);color:var(--petrol);
+       font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
+  .card{width:min(420px,92vw);background:#fff;border:1px solid var(--line);border-radius:20px;padding:34px 30px 28px;
+        box-shadow:0 24px 60px -40px rgba(11,58,68,.45)}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .mark{width:38px;height:40px;flex:0 0 auto}
+  .word{font-family:Manrope,sans-serif;font-weight:800;letter-spacing:.14em;font-size:15px;color:var(--petrol)}
+  .sub{display:block;font-size:11px;letter-spacing:.22em;color:var(--teal);font-weight:600;margin-top:2px}
+  h1{font-size:21px;margin:0 0 6px;font-weight:700}
+  p.hint{margin:0 0 22px;font-size:13.5px;color:#5C6B70;line-height:1.7}
+  label{display:block;font-size:13px;font-weight:600;margin:0 0 7px}
+  input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:11px;font:inherit;font-size:15px;
+        background:#fff;color:var(--petrol)}
+  input:focus{outline:2px solid rgba(14,124,134,.35);border-color:var(--teal)}
+  .field{margin-bottom:16px}
+  button{margin-top:6px;width:100%;padding:13px 16px;border:0;border-radius:11px;background:var(--teal);color:#fff;
+         font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  button:hover{background:#0B6B74}
+  button[disabled]{opacity:.6;cursor:progress}
+  .err{margin-top:14px;font-size:13px;color:var(--coral);min-height:18px}
+  .foot{margin-top:22px;font-size:12px;color:#7B8A8E;line-height:1.6}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <svg class="mark" viewBox="82 25 156 165" aria-hidden="true"><g>
+        <path fill="#0B3A44" d="M82 44 L112 25 L238 112 L238 142 L210 161 L82 74 Z"></path>
+        <path fill="#0B3A44" d="M82 92 L112 112 L112 171 L82 190 Z"></path>
+        <path fill="#0B3A44" d="M210 62 L238 43 L238 132 L210 113 Z"></path>
+        <path d="M128 123 L190 165 L128 165 Z" fill="#21C5E8"></path></g></svg>
+      <span><span class="word">NOVENTRA</span><span class="sub">DENTAL OS</span></span>
+    </div>
+    <h1>تسجيل الدخول</h1>
+    <p class="hint">نظام إدارة العيادة — لوحة التحكم والمواعيد وملفات المرضى والعلاجات والفواتير والمخزن والتقارير.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="u">اسم المستخدم</label>
+        <input id="u" name="username" autocomplete="username" value="admin" required>
+      </div>
+      <div class="field">
+        <label for="p">كلمة المرور</label>
+        <input id="p" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button id="go" type="submit">دخول</button>
+      <div class="err" id="err" role="alert"></div>
+    </form>
+    <div class="foot">الدخول مخصص لفريق العيادة فقط. كلمة المرور محفوظة في الخزنة ويمكن تغييرها من إعدادات الاستضافة.</div>
+  </main>
+<script>
+  var f = document.getElementById('loginForm');
+  f.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var err = document.getElementById('err'), go = document.getElementById('go');
+    err.textContent = ''; go.disabled = true;
+    try {
+      var r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: document.getElementById('u').value.trim(), password: document.getElementById('p').value }) });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || 'تعذر الدخول');
+      location.href = '/';
+    } catch (ex) { err.textContent = ex.message; go.disabled = false; }
+  });
+</script>
+</body>
+</html>
