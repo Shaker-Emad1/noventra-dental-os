@@ -181,7 +181,8 @@ public static class State
         st["stMoves"] = moves;
 
         // selected patient block
-        var sel = patientId ?? patients.FirstOrDefault()?["id"] as string;
+        var sel = patientId;
+        if (string.IsNullOrEmpty(sel)) sel = patients.Any(p => (string)p["id"] == "P-0148") ? "P-0148" : patients.FirstOrDefault()?["id"] as string;
         var selP = patients.FirstOrDefault(p => (string)p["id"] == sel) ?? patients[0];
         sel = (string)selP["id"];
         st["patient"] = selP;
