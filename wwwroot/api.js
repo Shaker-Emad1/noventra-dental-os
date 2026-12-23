@@ -47,9 +47,14 @@
 
   /* ---------- post-render decoration ---------- */
   var MONTHS_AR = MONTHS;
+  var DAYS_AR = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
   function todayArText() {
     var d = new Date(DB.todayISO + "T00:00:00");
     return "اليوم " + d.getDate() + " " + MONTHS_AR[d.getMonth()];
+  }
+  function todayFullAr() {
+    var d = new Date(DB.todayISO + "T00:00:00");
+    return DAYS_AR[d.getDay()] + " " + d.getDate() + " " + MONTHS_AR[d.getMonth()] + " " + d.getFullYear();
   }
 
   function substitute(root) {
@@ -59,12 +64,13 @@
     var targets = [];
     while ((n = walker.nextNode())) {
       var t = n.nodeValue;
-      if (t && (t.indexOf("مريم سامي") >= 0 || t.indexOf("P-0148") >= 0 || t.indexOf("22 ديسمبر") >= 0)) targets.push(n);
+      if (t && (t.indexOf("مريم سامي") >= 0 || t.indexOf("P-0148") >= 0 || /\d{1,2} ديسمبر 2026/.test(t) || t.indexOf("22 ديسمبر") >= 0)) targets.push(n);
     }
     targets.forEach(function (n) {
       var t = n.nodeValue;
       if (PATIENT.ar !== "مريم سامي") t = t.split("مريم سامي").join(PATIENT.ar);
       if (PATIENT.id !== "P-0148") t = t.split("P-0148").join(PATIENT.id);
+      t = t.replace(/الثلاثاء 22 ديسمبر 2026|22 ديسمبر 2026/g, todayFullAr());
       t = t.split("اليوم 22 ديسمبر").join(todayArText());
       t = t.split("22 ديسمبر").join(todayArText().replace("اليوم ", ""));
       n.nodeValue = t; changes++;
@@ -110,9 +116,9 @@
     patientBar();
     logoutBtn();
     var stage = el("stage");
-    if (stage && PATIENT && PATIENT.ar !== "مريم سامي") substitute(stage);
+    if (stage) substitute(stage);
     var drawer = document.querySelector(".dash-drawer");
-    if (drawer && PATIENT && PATIENT.ar !== "مريم سامي") substitute(drawer);
+    if (drawer) substitute(drawer);
   }
 
   var _renderStage = window.renderStage;
