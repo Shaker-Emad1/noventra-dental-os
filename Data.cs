@@ -208,15 +208,30 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
     public static void EnsureAdmin(string password)
     {
         using var c = Open();
-        using var chk = c.CreateCommand();
-        chk.CommandText = "SELECT COUNT(*) FROM users WHERE username='admin'";
-        if ((long)chk.ExecuteScalar() > 0) return;
-        var salt = Security.RandomHex(16);
-        var hash = Security.Hash(password, salt);
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = "INSERT INTO users(username,hash,salt,iterations) VALUES('admin',$h,$s,100000)";
-        cmd.Parameters.AddWithValue("$h", hash);
-        cmd.Parameters.AddWithValue("$s", salt);
-        cmd.ExecuteNonQuery();
+        string hash = null, salt = null;
+        using (var q = c.CreateCommand())
+        {
+            q.CommandText = "SELECT hash,salt FROM users WHERE username='admin'";
+            using var r = q.ExecuteReader();
+            if (r.Read()) { hash = r.GetString(0); salt = r.GetString(1); }
+        }
+        if (salt == null) salt = Security.RandomHex(16);
+        var calc = Security.Hash(password, salt);
+        if (hash == null)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "INSERT INTO users(username,hash,salt,iterations) VALUES('admin',$h,$s,100000)";
+            cmd.Parameters.AddWithValue("$h", calc);
+            cmd.Parameters.AddWithValue("$s", salt);
+            cmd.ExecuteNonQuery();
+        }
+        else if (hash != calc)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "UPDATE users SET hash=$h, salt=$s WHERE username='admin'";
+            cmd.Parameters.AddWithValue("$h", calc);
+            cmd.Parameters.AddWithValue("$s", salt);
+            cmd.ExecuteNonQuery();
+        }
     }
 }
