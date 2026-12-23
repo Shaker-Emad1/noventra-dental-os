@@ -142,10 +142,52 @@ app.MapPost("/api/appointments", async (HttpContext ctx) =>
 {
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
     using var c = Db.Open();
+    var date = Str(b, "date") ?? Db.TodayIso();
+    var time = Str(b, "time") ?? "10:00";
+    var chair = (int)(Num(b, "chair") ?? 0);
+    var doctorId = (int)(Num(b, "doctorId") ?? 0);
+    var proc = Str(b, "proc") ?? "check";
+    var duration = (int)(Num(b, "duration") ?? 30);
+
+    // ---- rules ----
+    if (string.Compare(date, Db.TodayIso(), StringComparison.Ordinal) < 0)
+        return Results.Json(new { error = "لا يمكن الحجز في تاريخ سابق — اختر اليوم أو يومًا قادمًا." }, statusCode: 400);
+    if (Db.ParseIso(date).DayOfWeek == DayOfWeek.Friday)
+        return Results.Json(new { error = "العيادة مغلقة يوم الجمعة — اختر من السبت إلى الخميس." }, statusCode: 400);
+    if (!TimeSpan.TryParse(time, out var start))
+        return Results.Json(new { error = "صيغة الوقت غير صحيحة." }, statusCode: 400);
+    var open = new TimeSpan(9, 0, 0);
+    var close = new TimeSpan(20, 30, 0);
+    if (start < open || start + TimeSpan.FromMinutes(duration) > close)
+        return Results.Json(new { error = "الموعد خارج ساعات العمل (9:00 ص — 8:30 م)." }, statusCode: 400);
+    if (chair < 1 || chair > 4)
+        return Results.Json(new { error = "اختر كرسيًا من 1 إلى 4." }, statusCode: 400);
+
+    // conflict: same chair or same doctor, overlapping [start, start+duration)
+    using (var q = c.CreateCommand())
+    {
+        q.CommandText = @"SELECT id,time,duration,chair,doctor_id FROM appointments
+                          WHERE date=$d AND status NOT IN ('cancelled','noshow')";
+        q.Parameters.AddWithValue("$d", date);
+        using var r = q.ExecuteReader();
+        while (r.Read())
+        {
+            if (!TimeSpan.TryParse(r.IsDBNull(1) ? "00:00" : r.GetString(1), out var other)) continue;
+            var otherDur = r.IsDBNull(2) ? 30 : r.GetInt32(2);
+            var overlap = start < other + TimeSpan.FromMinutes(otherDur) && other < start + TimeSpan.FromMinutes(duration);
+            if (!overlap) continue;
+            var otherChair = r.IsDBNull(3) ? 0 : r.GetInt32(3);
+            var otherDoc = r.IsDBNull(4) ? 0 : r.GetInt32(4);
+            if (otherChair == chair)
+                return Results.Json(new { error = $"الكرسي {chair} محجوز في {r.GetString(1)} — اختر وقتًا أو كرسيًا آخر." }, statusCode: 409);
+            if (otherDoc == doctorId && doctorId > 0)
+                return Results.Json(new { error = $"الطبيب محجوز في {r.GetString(1)} — اختر وقتًا أو طبيبًا آخر." }, statusCode: 409);
+        }
+    }
+
     var patientId = Str(b, "patientId");
     if (string.IsNullOrEmpty(patientId))
     {
-        // create patient on the fly
         using var mk = c.CreateCommand();
         mk.CommandText = "SELECT COALESCE(MAX(CAST(SUBSTR(id,3) AS INTEGER)),0)+1 FROM patients";
         patientId = "P-" + ((long)mk.ExecuteScalar()).ToString("0000");
@@ -170,14 +212,14 @@ app.MapPost("/api/appointments", async (HttpContext ctx) =>
         cmd.CommandText = @"INSERT INTO appointments(id,date,time,patient_id,doctor_id,proc_key,tooth,chair,status,paid,method,duration,notes,created_at)
                             VALUES($i,$d,$t,$p,$dr,$pr,$th,$ch,'confirmed',0,NULL,$du,$n,$ca)";
         cmd.Parameters.AddWithValue("$i", apptId);
-        cmd.Parameters.AddWithValue("$d", Str(b, "date") ?? Db.TodayIso());
-        cmd.Parameters.AddWithValue("$t", Str(b, "time") ?? "10:00");
+        cmd.Parameters.AddWithValue("$d", date);
+        cmd.Parameters.AddWithValue("$t", time);
         cmd.Parameters.AddWithValue("$p", patientId);
-        cmd.Parameters.AddWithValue("$dr", Num(b, "doctorId") ?? 1);
-        cmd.Parameters.AddWithValue("$pr", Str(b, "proc") ?? "check");
+        cmd.Parameters.AddWithValue("$dr", doctorId);
+        cmd.Parameters.AddWithValue("$pr", proc);
         cmd.Parameters.AddWithValue("$th", (object)Num(b, "tooth") ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$ch", (object)Num(b, "chair") ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$du", Num(b, "duration") ?? 30);
+        cmd.Parameters.AddWithValue("$ch", chair);
+        cmd.Parameters.AddWithValue("$du", duration);
         cmd.Parameters.AddWithValue("$n", (object)Str(b, "notes") ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
         cmd.ExecuteNonQuery();
@@ -190,12 +232,53 @@ app.MapPost("/api/appointments/{id}/status", async (string id, HttpContext ctx) 
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
     var status = Str(b, "status") ?? "confirmed";
     using var c = Db.Open();
-    using var cmd = c.CreateCommand();
-    cmd.CommandText = "UPDATE appointments SET status=$s WHERE id=$i";
-    cmd.Parameters.AddWithValue("$s", status);
-    cmd.Parameters.AddWithValue("$i", id);
-    var n = cmd.ExecuteNonQuery();
-    return Results.Json(new { ok = n > 0, id, status });
+    string proc = null;
+    using (var q = c.CreateCommand())
+    {
+        q.CommandText = "SELECT proc_key, status FROM appointments WHERE id=$i";
+        q.Parameters.AddWithValue("$i", id);
+        using var r = q.ExecuteReader();
+        if (!r.Read()) return Results.Json(new { error = "الموعد غير موجود." }, statusCode: 404);
+        proc = r.IsDBNull(0) ? null : r.GetString(0);
+    }
+    using (var cmd = c.CreateCommand())
+    {
+        cmd.CommandText = "UPDATE appointments SET status=$s WHERE id=$i";
+        cmd.Parameters.AddWithValue("$s", status);
+        cmd.Parameters.AddWithValue("$i", id);
+        cmd.ExecuteNonQuery();
+    }
+    // completing a session consumes the inventory items linked to that procedure
+    var consumed = new List<object>();
+    if (status == "completed" && !string.IsNullOrEmpty(proc))
+    {
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT id, qty, unit_ar FROM inventory_items WHERE proc_key=$p AND qty > 0";
+        q.Parameters.AddWithValue("$p", proc);
+        var items = new List<(string id, int qty, string unit)>();
+        using (var r = q.ExecuteReader())
+            while (r.Read()) items.Add((r.GetString(0), r.GetInt32(1), r.IsDBNull(2) ? "" : r.GetString(2)));
+        foreach (var it in items)
+        {
+            using (var m = c.CreateCommand())
+            {
+                m.CommandText = "UPDATE inventory_items SET qty = qty - 1 WHERE id=$i";
+                m.Parameters.AddWithValue("$i", it.id);
+                m.ExecuteNonQuery();
+            }
+            using (var m = c.CreateCommand())
+            {
+                m.CommandText = "INSERT INTO stock_movements(item_id,type,qty,moved_at,reason,created_at) VALUES($i,'out',1,$d,$r,$ca)";
+                m.Parameters.AddWithValue("$i", it.id);
+                m.Parameters.AddWithValue("$d", Db.TodayIso());
+                m.Parameters.AddWithValue("$r", $"استهلاك جلسة {proc} — موعد {id}");
+                m.Parameters.AddWithValue("$ca", Db.TodayIso());
+                m.ExecuteNonQuery();
+            }
+            consumed.Add(new { item = it.id, qty = 1 });
+        }
+    }
+    return Results.Json(new { ok = true, id, status, consumed });
 });
 
 app.MapPost("/api/procedures", async (HttpContext ctx) =>
@@ -253,6 +336,27 @@ app.MapPost("/api/plans", async (HttpContext ctx) =>
     return Results.Json(new { ok = true, id });
 });
 
+app.MapDelete("/api/plans/{id}", (long id) =>
+{
+    using var c = Db.Open();
+    int invoiced;
+    using (var q = c.CreateCommand())
+    {
+        q.CommandText = "SELECT invoiced FROM plan_items WHERE id=$i";
+        q.Parameters.AddWithValue("$i", id);
+        var v = q.ExecuteScalar();
+        if (v == null) return Results.Json(new { error = "الخطوة غير موجودة." }, statusCode: 404);
+        invoiced = Convert.ToInt32(v);
+    }
+    if (invoiced == 1)
+        return Results.Json(new { error = "لا يمكن حذف خطوة مفوترة — الغِ الفاتورة أولًا." }, statusCode: 409);
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = "DELETE FROM plan_items WHERE id=$i";
+    cmd.Parameters.AddWithValue("$i", id);
+    cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = true, id });
+});
+
 app.MapPut("/api/plans/{id}", async (long id, HttpContext ctx) =>
 {
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
@@ -269,7 +373,35 @@ app.MapPost("/api/invoices", async (HttpContext ctx) =>
 {
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
     var patientId = Str(b, "patientId");
+    if (string.IsNullOrEmpty(patientId)) return Results.Json(new { error = "اختر المريض أولًا." }, statusCode: 400);
+    if (!b.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0)
+        return Results.Json(new { error = "الفاتورة لازم تحتوي بندًا واحدًا على الأقل." }, statusCode: 400);
+    var discount = Num(b, "discount") ?? 0;
     using var c = Db.Open();
+
+    // resolve items first so the discount can be validated against the real subtotal
+    var resolved = new List<(long planId, string proc, double? tooth, double qty, double price)>();
+    foreach (var it in items.EnumerateArray())
+    {
+        long planId = (long)(Num(it, "planId") ?? 0);
+        double price = Num(it, "price") ?? 0;
+        if (planId > 0)
+        {
+            using var pq = c.CreateCommand();
+            pq.CommandText = "SELECT price, invoiced FROM plan_items WHERE id=$i";
+            pq.Parameters.AddWithValue("$i", planId);
+            using var pr = pq.ExecuteReader();
+            if (!pr.Read()) return Results.Json(new { error = "خطوة خطة غير موجودة." }, statusCode: 400);
+            if (pr.GetInt32(1) == 1) return Results.Json(new { error = "خطوة الخطة مفوترة بالفعل." }, statusCode: 409);
+            price = pr.IsDBNull(0) ? 0 : pr.GetDouble(0);
+        }
+        resolved.Add((planId, Str(it, "proc") ?? "check", Num(it, "tooth"), Num(it, "qty") ?? 1, price));
+    }
+    var sub = resolved.Sum(x => x.price * x.qty);
+    if (discount < 0) return Results.Json(new { error = "الخصم لا يكون بالسالب." }, statusCode: 400);
+    if (discount >= sub) return Results.Json(new { error = $"الخصم ({discount:0}) لازم يكون أقل من إجمالي البنود ({sub:0})." }, statusCode: 400);
+    if (sub <= 0) return Results.Json(new { error = "إجمالي الفاتورة لازم يكون أكبر من صفر." }, statusCode: 400);
+
     int year = DateTime.Now.Year;
     string no;
     using (var q = c.CreateCommand())
@@ -287,47 +419,33 @@ app.MapPost("/api/invoices", async (HttpContext ctx) =>
         cmd.Parameters.AddWithValue("$p", patientId);
         cmd.Parameters.AddWithValue("$i", Db.TodayIso());
         cmd.Parameters.AddWithValue("$d", Str(b, "due") ?? Db.TodayIso());
-        cmd.Parameters.AddWithValue("$ds", Num(b, "discount") ?? 0);
+        cmd.Parameters.AddWithValue("$ds", discount);
         cmd.Parameters.AddWithValue("$ca", Db.TodayIso());
         cmd.ExecuteNonQuery();
     }
-    if (b.TryGetProperty("items", out var items))
+    foreach (var it in resolved)
     {
-        foreach (var it in items.EnumerateArray())
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO invoice_items(invoice_no,proc_key,tooth,qty,price,plan_item_id) VALUES($n,$pr,$t,$q,$x,$pl)";
+        cmd.Parameters.AddWithValue("$n", no);
+        cmd.Parameters.AddWithValue("$pr", it.proc);
+        cmd.Parameters.AddWithValue("$t", (object)it.tooth ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$q", it.qty);
+        cmd.Parameters.AddWithValue("$x", it.price);
+        cmd.Parameters.AddWithValue("$pl", it.planId > 0 ? (object)it.planId : DBNull.Value);
+        cmd.ExecuteNonQuery();
+        if (it.planId > 0)
         {
-            long planId = (long)(Num(it, "planId") ?? 0);
-            double price = Num(it, "price") ?? 0;
-            if (planId > 0)
-            {
-                using var pq = c.CreateCommand();
-                pq.Transaction = tx;
-                pq.CommandText = "SELECT price FROM plan_items WHERE id=$i";
-                pq.Parameters.AddWithValue("$i", planId);
-                var v = pq.ExecuteScalar();
-                if (v != null) price = Convert.ToDouble(v);
-            }
-            using var cmd = c.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = "INSERT INTO invoice_items(invoice_no,proc_key,tooth,qty,price,plan_item_id) VALUES($n,$pr,$t,$q,$x,$pl)";
-            cmd.Parameters.AddWithValue("$n", no);
-            cmd.Parameters.AddWithValue("$pr", Str(it, "proc") ?? "check");
-            cmd.Parameters.AddWithValue("$t", (object)Num(it, "tooth") ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("$q", Num(it, "qty") ?? 1);
-            cmd.Parameters.AddWithValue("$x", price);
-            cmd.Parameters.AddWithValue("$pl", planId > 0 ? (object)planId : DBNull.Value);
-            cmd.ExecuteNonQuery();
-            if (planId > 0)
-            {
-                using var up = c.CreateCommand();
-                up.Transaction = tx;
-                up.CommandText = "UPDATE plan_items SET invoiced=1 WHERE id=$i";
-                up.Parameters.AddWithValue("$i", planId);
-                up.ExecuteNonQuery();
-            }
+            using var up = c.CreateCommand();
+            up.Transaction = tx;
+            up.CommandText = "UPDATE plan_items SET invoiced=1 WHERE id=$i";
+            up.Parameters.AddWithValue("$i", it.planId);
+            up.ExecuteNonQuery();
         }
     }
     tx.Commit();
-    return Results.Json(new { ok = true, no });
+    return Results.Json(new { ok = true, no, total = sub - discount });
 });
 
 app.MapPost("/api/payments", async (HttpContext ctx) =>

@@ -91,11 +91,13 @@
     bar.innerHTML = '<span class="pb-label">' + ic("users") + "ملف المريض</span>" +
       '<select id="patSel" aria-label="اختيار المريض">' + opts + "</select>" +
       '<button type="button" class="dash-btn line" id="patNew">' + ic("plus") + "مريض جديد</button>" +
-      '<button type="button" class="dash-btn line" id="patEdit">' + ic("file") + "تعديل البيانات</button>";
+      '<button type="button" class="dash-btn line" id="patEdit">' + ic("file") + "تعديل البيانات</button>" +
+      '<button type="button" class="dash-btn line" id="patPlan">' + ic("receipt") + "خطة العلاج</button>";
     stage.insertBefore(bar, stage.firstChild);
     el("patSel").addEventListener("change", function (e) { reload(e.target.value); });
     el("patNew").addEventListener("click", function () { patientDrawer(null); });
     el("patEdit").addEventListener("click", function () { patientDrawer(PATIENT); });
+    var pb = el("patPlan"); if (pb) pb.addEventListener("click", planDrawer);
   }
 
   function logoutBtn() {
@@ -293,6 +295,56 @@
       toast("تم تحديث حالة الموعد إلى " + (action === "waiting" ? "وصل" : action === "progress" ? "جارية" : action === "completed" ? "مكتمل" : action === "noshow" ? "لم يحضر" : action === "cancelled" ? "ملغي" : "مؤكد"));
     } catch (err) { toast(err.message); }
   }, true);
+
+  /* reports: collected money must come from recorded payments, not appointment flags */
+  window.repCollected = function (list, r) {
+    var total = 0;
+    (TX_INVOICES || []).forEach(function (inv) {
+      (inv.payments || []).forEach(function (p) {
+        if (p.date >= r.from && p.date <= r.to) total += Number(p.amount) || 0;
+      });
+    });
+    return total;
+  };
+
+  /* plan manager: add / remove plan steps with real persistence */
+  function planDrawer() {
+    var existing = el("planDrawer"); if (existing) existing.remove();
+    var rows = (PLAN || []).map(function (st) {
+      var price = st.price != null ? st.price : (PROC[st.proc] ? PROC[st.proc].price : 0);
+      return '<div class="dash-dr-card" style="display:flex;align-items:center;gap:12px;margin-top:10px">' +
+        '<span class="tx-ic aq">' + ic("tooth") + "</span>" +
+        '<div style="flex:1;min-width:0"><div style="font-weight:700">' + esc(procName(st.proc)) +
+        (st.tooth ? ' — سن <span class="num">' + st.tooth + "</span>" : "") + "</div>" +
+        '<div class="muted3" style="font-size:13px">' + (st.state === "done" ? "مكتملة" : st.state === "now" ? "جارية" : "معتمدة") +
+        " · " + esc(st.dateAr || st.date || "") + " · " + (st.invoiced ? "مفوترة" : "غير مفوترة") + "</div></div>" +
+        '<span class="num" style="font-weight:700">' + Number(price).toLocaleString("en-US") + " ج.م</span>" +
+        (st.invoiced ? "" : '<button type="button" class="dash-btn line" data-plan-del="' + st.id + '">' + ic("x") + "حذف</button>") +
+        "</div>";
+    }).join("");
+    var total = (PLAN || []).reduce(function (s2, st) { return s2 + Number(st.price != null ? st.price : (PROC[st.proc] ? PROC[st.proc].price : 0)); }, 0);
+    var wrap = document.createElement("div");
+    wrap.id = "planDrawer";
+    wrap.innerHTML = '<div class="dash-scrim" data-plan-close></div>' +
+      '<aside class="dash-drawer" role="dialog" aria-modal="true" aria-label="خطة العلاج">' +
+      '<div class="dr-body"><div class="dr-top"><div><h2>خطة علاج ' + esc(PATIENT.ar) + "</h2>" +
+      '<div class="muted3" style="margin-top:7px;font-size:15.5px">مجموع الخطة <span class="num">' + Number(total).toLocaleString("en-US") + "</span> ج.م · " + (PLAN || []).length + " خطوة. الخطوات المفوترة لا تُحذف.</div></div>" +
+      '<button type="button" class="dash-close" data-plan-close aria-label="إغلاق">' + ic("x") + "</button></div>" +
+      (rows || '<div class="tx-empty" style="margin-top:18px"><div class="t">لا خطوات بعد</div><div class="s">اربط علاجًا من الكتالوج ليبدأ العلاج.</div></div>') +
+      '<div class="dash-dr-acts" style="margin-top:18px"><button type="button" class="dash-btn line" data-plan-close>' + ic("x") + "إغلاق</button></div></div></aside>";
+    document.body.appendChild(wrap);
+    wrap.querySelectorAll("[data-plan-close]").forEach(function (b) { b.addEventListener("click", function () { wrap.remove(); }); });
+    wrap.querySelectorAll("[data-plan-del]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        try {
+          await api("/api/plans/" + b.getAttribute("data-plan-del"), null, "DELETE");
+          wrap.remove();
+          await reload(curPatient);
+          toast("حُذفت الخطوة من الخطة");
+        } catch (e) { toast(e.message); }
+      });
+    });
+  }
 
   /* reports range patch: use the live date instead of the demo month */
   window.repRange = function () {
