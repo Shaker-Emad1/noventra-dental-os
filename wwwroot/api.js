@@ -253,6 +253,7 @@
     wrap.querySelectorAll("[data-pat-close]").forEach(function (b) { b.addEventListener("click", function () { wrap.remove(); }); });
     el("patForm").addEventListener("submit", async function (ev) {
       ev.preventDefault();
+      var self = ev.target; clearErr(self); setBusy(self, true);
       var body = { ar: val("pfName").trim(), phone: val("pfPhone").trim(), age: intv("pfAge"), blood: val("pfBlood").trim() || "—", allergy: val("pfAllergy").trim() || null };
       if (!body.ar) { toast("اكتب اسم المريض"); return; }
       try {
@@ -263,7 +264,8 @@
         S.screen = "patient";
         renderAll(false);
         toast(isEdit ? "حُفظت بيانات " + body.ar : "أُضيف المريض " + body.ar + " بملف " + (curPatient || ""));
-      } catch (e) { toast(e.message); }
+      } catch (e) { showErr(e.message, self); }
+      finally { setBusy(self, false); }
     });
   }
 
