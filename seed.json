@@ -6,15 +6,17 @@
    "en": "Dr. Ahmed El-Sherif",
    "specAr": "زراعة وتركيبات",
    "specEn": "Implants & prosthetics",
-   "chair": 1
+   "chair": 1,
+   "phone": "+20 102 745 9261"
   },
   {
    "id": 2,
    "ar": "د. سارة منصور",
    "en": "Dr. Sara Mansour",
-   "specAr": "تقويم",
+   "specAr": "تقويم الأسنان",
    "specEn": "Orthodontics",
-   "chair": 2
+   "chair": 2,
+   "phone": "+20 105 738 7679"
   },
   {
    "id": 3,
@@ -22,7 +24,8 @@
    "en": "Dr. Karim Adel",
    "specAr": "علاج جذور",
    "specEn": "Endodontics",
-   "chair": 3
+   "chair": 3,
+   "phone": "+20 101 637 1224"
   },
   {
    "id": 4,
@@ -30,7 +33,80 @@
    "en": "Dr. Nada Hossam",
    "specAr": "طب أسنان أطفال",
    "specEn": "Paediatric dentistry",
-   "chair": null
+   "chair": 4,
+   "phone": "+20 100 609 5756"
+  },
+  {
+   "id": 5,
+   "ar": "د. عمر الشاذلي",
+   "en": "Dr. Omar El-Shazly",
+   "specAr": "جراحة وجه وفكين",
+   "specEn": "Oral & maxillofacial surgery",
+   "chair": null,
+   "phone": "+20 102 707 3450"
+  },
+  {
+   "id": 6,
+   "ar": "د. هبة رضوان",
+   "en": "Dr. Heba Radwan",
+   "specAr": "علاج لثة",
+   "specEn": "Periodontics",
+   "chair": null,
+   "phone": "+20 100 761 6230"
+  },
+  {
+   "id": 7,
+   "ar": "د. مصطفى خليل",
+   "en": "Dr. Mostafa Khalil",
+   "specAr": "تركيبات متحركة",
+   "specEn": "Removable prosthodontics",
+   "chair": null,
+   "phone": "+20 102 709 2152"
+  },
+  {
+   "id": 8,
+   "ar": "د. رنا فؤاد",
+   "en": "Dr. Rana Fouad",
+   "specAr": "علاج تحفظي وتجميل",
+   "specEn": "Conservative & aesthetic",
+   "chair": null,
+   "phone": "+20 102 405 5289"
+  },
+  {
+   "id": 9,
+   "ar": "د. يوسف نعيم",
+   "en": "Dr. Youssef Naeem",
+   "specAr": "طب أسنان أطفال",
+   "specEn": "Paediatric dentistry",
+   "chair": null,
+   "phone": "+20 100 637 1478"
+  },
+  {
+   "id": 10,
+   "ar": "د. دينا سمير",
+   "en": "Dr. Dina Samir",
+   "specAr": "تقويم الأسنان",
+   "specEn": "Orthodontics",
+   "chair": null,
+   "phone": "+20 100 897 1076"
+  },
+  {
+   "id": 11,
+   "ar": "د. هشام بدوي",
+   "en": "Dr. Hesham Badawy",
+   "specAr": "علاج جذور",
+   "specEn": "Endodontics",
+   "chair": null,
+   "phone": "+20 105 795 6482"
+  },
+  {
+   "id": 12,
+   "ar": "د. منى الخطيب",
+   "en": "Dr. Mona El-Khatib",
+   "specAr": "طب أسنان عام",
+   "specEn": "General dentistry",
+   "chair": null,
+   "phone": "+20 102 483 7604"
   }
  ],
  "chairs": [
