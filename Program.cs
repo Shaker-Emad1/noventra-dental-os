@@ -311,6 +311,8 @@ app.MapPost("/api/plans", async (HttpContext ctx) =>
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
     var patientId = Str(b, "patientId");
     var proc = Str(b, "proc");
+    if (string.IsNullOrEmpty(patientId)) return Results.Json(new { error = "اختر المريض أولًا." }, statusCode: 400);
+    if (string.IsNullOrEmpty(proc)) return Results.Json(new { error = "اختر العلاج." }, statusCode: 400);
     using var c = Db.Open();
     double price = Num(b, "price") ?? 0;
     if (price == 0)
@@ -462,7 +464,7 @@ app.MapPost("/api/payments", async (HttpContext ctx) =>
                           (SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_no=$n) FROM invoices WHERE no=$n";
         q.Parameters.AddWithValue("$n", no);
         var v = q.ExecuteScalar();
-        if (v == null) return Results.Json(new { error = "الفاتورة غير موجودة" }, statusCode: 404);
+        if (v == null || v == DBNull.Value) return Results.Json(new { error = "الفاتورة غير موجودة" }, statusCode: 404);
         due = Convert.ToDouble(v);
     }
     if (amount <= 0 || amount > due + 0.001)
@@ -494,6 +496,7 @@ app.MapPost("/api/inventory/moves", async (HttpContext ctx) =>
 {
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
     var itemId = Str(b, "itemId");
+    if (string.IsNullOrEmpty(itemId)) return Results.Json(new { error = "اختر الصنف." }, statusCode: 400);
     var type = Str(b, "type") ?? "out";
     var qty = (int)(Num(b, "qty") ?? 0);
     var reason = Str(b, "reason") ?? "";
