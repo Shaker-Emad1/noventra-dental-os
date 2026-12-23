@@ -4,6 +4,21 @@
   var curPatient = null, booted = false;
 
   function el(id) { return document.getElementById(id); }
+  function showErr(msg) {
+    var form = document.querySelector(".dash-drawer .book-form");
+    if (form) {
+      var box = form.querySelector(".inline-err");
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "book-error show inline-err";
+        box.setAttribute("role", "alert");
+        form.insertBefore(box, form.firstChild);
+      }
+      box.textContent = msg;
+      box.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    toast(msg);
+  }
   function val(id) { var e = el(id); return e ? e.value : ""; }
   function intv(id) { var v = parseInt(val(id), 10); return isNaN(v) ? null : v; }
 
@@ -36,12 +51,22 @@
     window.METRICS = s.metrics; window.REV = s.rev;
     window.__EXPENSES = s.expenses || []; window.__CLINIC = s.clinic;
     curPatient = s.patient.id;
+    window.__CUR = curPatient;
   }
+
+  var _dbCollected = window.dbCollected;
+  window.dbCollected = function (date) {
+    var base = _dbCollected ? _dbCollected(date) : 0;
+    if (date === DB.todayISO && METRICS && METRICS.paymentsToday) base += METRICS.paymentsToday;
+    return base;
+  };
 
   async function reload(pid) {
     var s = await api("/api/state" + (pid || curPatient ? "?patient=" + encodeURIComponent(pid || curPatient) : ""));
     apply(s);
+    var y = window.scrollY;
     renderAll(false);
+    window.scrollTo(0, y);
     return s;
   }
 
@@ -116,8 +141,26 @@
     rail.appendChild(b);
   }
 
+  function disablePastSlots() {
+    var drawer = document.querySelector(".book-drawer");
+    if (!drawer || !S.booking) return;
+    if (S.booking.date !== DB.todayISO) return;
+    var now = new Date();
+    var mins = now.getHours() * 60 + now.getMinutes() + 15;
+    drawer.querySelectorAll("[data-book-slot]").forEach(function (b) {
+      var t = b.getAttribute("data-book-slot") || "";
+      var parts = t.split(":");
+      var slot = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+      if (slot < mins) {
+        b.disabled = true;
+        b.setAttribute("title", "الوقت ده عدّى");
+      }
+    });
+  }
+
   function postRender() {
     patientBar();
+    disablePastSlots();
     logoutBtn();
     var stage = el("stage");
     if (stage) substitute(stage);
@@ -161,6 +204,7 @@
             '<button type="button" class="dash-btn line" data-pat-close>' + ic("x") + "إلغاء</button>" +
           "</div></form></div></aside>";
     document.body.appendChild(wrap);
+    if (window.animateDrawer) animateDrawer();
     wrap.querySelectorAll("[data-pat-close]").forEach(function (b) { b.addEventListener("click", function () { wrap.remove(); }); });
     el("patForm").addEventListener("submit", async function (ev) {
       ev.preventDefault();
@@ -276,7 +320,7 @@
     var h = handlers[id];
     if (!h) return;
     e.preventDefault(); e.stopPropagation();
-    try { await h(); } catch (err) { toast(err.message || "تعذر حفظ البيانات"); }
+    try { await h(); } catch (err) { showErr(err.message || "تعذر حفظ البيانات"); }
   }, true);
 
   /* appointment status actions */
@@ -293,7 +337,7 @@
       await api("/api/appointments/" + encodeURIComponent(appt.id) + "/status", { status: map[action] });
       await reload();
       toast("تم تحديث حالة الموعد إلى " + (action === "waiting" ? "وصل" : action === "progress" ? "جارية" : action === "completed" ? "مكتمل" : action === "noshow" ? "لم يحضر" : action === "cancelled" ? "ملغي" : "مؤكد"));
-    } catch (err) { toast(err.message); }
+    } catch (err) { showErr(err.message); }
   }, true);
 
   /* reports: collected money must come from recorded payments, not appointment flags */
@@ -333,6 +377,7 @@
       (rows || '<div class="tx-empty" style="margin-top:18px"><div class="t">لا خطوات بعد</div><div class="s">اربط علاجًا من الكتالوج ليبدأ العلاج.</div></div>') +
       '<div class="dash-dr-acts" style="margin-top:18px"><button type="button" class="dash-btn line" data-plan-close>' + ic("x") + "إغلاق</button></div></div></aside>";
     document.body.appendChild(wrap);
+    if (window.animateDrawer) animateDrawer();
     wrap.querySelectorAll("[data-plan-close]").forEach(function (b) { b.addEventListener("click", function () { wrap.remove(); }); });
     wrap.querySelectorAll("[data-plan-del]").forEach(function (b) {
       b.addEventListener("click", async function () {
@@ -341,7 +386,7 @@
           wrap.remove();
           await reload(curPatient);
           toast("حُذفت الخطوة من الخطة");
-        } catch (e) { toast(e.message); }
+        } catch (e) { showErr(e.message); }
       });
     });
   }

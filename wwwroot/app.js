@@ -948,7 +948,7 @@ var DB = function () {
     extraPaymentToday: {
       amount: MARIAM_PAYMENT_TODAY,
       method: "cash",
-      patientId: "P-0148"
+      patientId: (window.__CUR || "P-0148")
     },
     outstanding: METRICS.outstanding,
     unpaidInvoices: 5
@@ -1372,7 +1372,7 @@ function dashDrawer() {
     whiten: "تصبغات — تبييض",
     xray: "أشعة بانوراما لاستكمال التشخيص"
   };
-  var diag = p.id === "P-0148" && a.tooth && typeof TEETH !== "undefined" && TEETH[a.tooth] ? TEETH[a.tooth].diagAr : (DIAG[a.proc] || procName(a.proc)) + (a.tooth ? ' — سن <span class="num">FDI ' + a.tooth + "</span>" : "");
+  var diag = p.id === (window.__CUR || "P-0148") && a.tooth && typeof TEETH !== "undefined" && TEETH[a.tooth] ? TEETH[a.tooth].diagAr : (DIAG[a.proc] || procName(a.proc)) + (a.tooth ? ' — سن <span class="num">FDI ' + a.tooth + "</span>" : "");
   var history = DB.appointments.filter(function (x) {
     return x.patientId === p.id && x.id !== a.id && (x.date < a.date || x.date === a.date && x.time < a.time);
   }).sort(function (x, y) {
@@ -1384,7 +1384,7 @@ function dashDrawer() {
   var action = '<div class="dr-acts4">' + abtn("confirmed", "check", "تأكيد", "solid", a.status === "scheduled") + abtn("waiting", "usercheck", "تسجيل وصول", "petrol", a.status === "confirmed") + abtn("progress", "play", "بدء الجلسة", "solid", a.status === "waiting") + abtn("cancelled", "x", "إلغاء", "line", a.status === "scheduled" || a.status === "confirmed" || a.status === "waiting") + "</div>" + (a.status === "progress" ? '<div class="dash-dr-acts"><button type="button" class="dash-btn solid" data-appt-action="completed">' + ic("check") + "إنهاء الجلسة وتسجيل التحصيل</button></div>" : "") + (a.status === "waiting" ? '<div class="dash-dr-acts"><button type="button" class="dash-btn line" data-appt-action="noshow">' + ic("alert") + "تسجيل عدم حضور</button></div>" : "") + (a.status === "completed" || a.status === "cancelled" || a.status === "noshow" ? '<div class="dash-dr-acts"><button type="button" class="dash-btn solid" data-book-open data-book-patient="' + esc(p.ar) + '" data-book-proc="' + a.proc + '" data-book-doc="' + a.docId + '" data-book-chair="' + a.chair + '"' + (a.tooth ? ' data-book-tooth="' + a.tooth + '"' : "") + ">" + ic("plus") + "حجز موعد متابعة للمريض</button></div>" : "");
   return '<div class="dash-scrim" data-drawer-close></div>' + '<aside class="dash-drawer" role="dialog" aria-modal="true" aria-label="تفاصيل الموعد">' + '<figure class="dash-photo dr-photo"><img src="assets/photo-session.jpg" alt="جلسة علاج أسنان داخل العيادة"></figure>' + '<div class="dr-body"><div class="dr-top"><div><h2>' + esc(p.ar) + '</h2><div style="margin-top:10px">' + dashPill(a.status) + "</div></div>" + '<button type="button" class="dash-close" data-drawer-close aria-label="إغلاق">' + ic("x") + "</button></div>" + '<div class="dr-rail">' + '<div class="box ' + (p.allergy ? "allergy-yes" : "allergy-no") + '"><div class="t">' + (p.allergy ? ic("alert") + "حساسية موثقة" : ic("shield") + "الحساسية") + "</div><p>" + (p.allergy ? "حساسية: " + esc(p.allergy) + " — موثقة في التاريخ المرضي، انتبه قبل أي إجراء." : "لا حساسية موثقة في ملف المريض.") + "</p></div>" + '<div class="box diag"><div class="t">' + ic("steth") + "التشخيص</div><p>" + diag + "</p></div></div>" + '<div class="dash-dr-card">' + kv("الموعد", dashTime(a.time) + " · " + (typeof fmtDateAr === "function" ? fmtDateAr(a.date) : a.date)) + kv("الإجراء", procName(a.proc) + (a.tooth ? ' · <span class="num">FDI ' + a.tooth + "</span>" : "")) + kv("الطبيب", esc(d.ar) + " — " + esc(d.specAr)) + kv("الكرسي", 'كرسي <span class="num">' + a.chair + "</span> · <span class=\"num\">" + a.duration + "</span> دقيقة") + kv("الهاتف", '<span class="num" dir="ltr">' + p.phone + "</span>") + kv("رقم الملف", '<span class="num">' + p.id + "</span> · " + p.age + ' سنة · <span dir="ltr">' + p.blood + "</span>") + kv("مسجل منذ", fmtDateAr(p.registered)) + kv(a.paid ? "المحصّل" : "سعر الإجراء", money(a.paid || PROC[a.proc].price) + " ج.م") + (a.notes ? kv("ملاحظة الاستقبال", esc(a.notes)) : "") + "</div>" + '<section class="dr-sec"><h3>' + ic("file") + "تاريخ الزيارات السابقة</h3>" + (history.length ? '<div class="dr-hist">' + history.map(function (x) {
     return '<div class="hi"><span class="dt">' + fmtShortAr(x.date) + '</span>' + '<span><span class="pr">' + procName(x.proc) + (x.tooth ? ' · <span class="num">FDI ' + x.tooth + "</span>" : "") + '</span><br><span class="mt">' + esc(dbDoctor(x.docId).ar) + " · كرسي " + x.chair + "</span></span>" + '<span class="end">' + dashPill(x.status) + (x.paid ? '<span class="amt"><span class="num">' + x.paid.toLocaleString("en-US") + "</span> ج.م</span>" : "") + "</span></div>";
-  }).join("") + "</div>" : '<p class="muted3" style="margin-top:11px;font-size:15.5px;font-weight:600">لا زيارات سابقة مسجلة لهذا المريض في الربع الحالي.</p>') + "</section>" + action + '<div class="dash-dr-acts">' + (p.id === "P-0148" ? '<button type="button" class="dash-btn petrol" data-goto="patient">' + ic("users") + "فتح ملف المريض والمخطط</button>" : "") + '<a class="dash-btn line" style="text-decoration:none" href="tel:' + p.phone.replace(/ /g, "") + '">' + ic("phone") + "اتصال بالمريض</a>" + "</div></div></aside>";
+  }).join("") + "</div>" : '<p class="muted3" style="margin-top:11px;font-size:15.5px;font-weight:600">لا زيارات سابقة مسجلة لهذا المريض في الربع الحالي.</p>') + "</section>" + action + '<div class="dash-dr-acts">' + (p.id === (window.__CUR || "P-0148") ? '<button type="button" class="dash-btn petrol" data-goto="patient">' + ic("users") + "فتح ملف المريض والمخطط</button>" : "") + '<a class="dash-btn line" style="text-decoration:none" href="tel:' + p.phone.replace(/ /g, "") + '">' + ic("phone") + "اتصال بالمريض</a>" + "</div></div></aside>";
 }
 function dash4() {
   var today = dbOn(DB.todayISO).slice().sort(function (x, y) {
@@ -2148,7 +2148,7 @@ function pfToothDetail() {
     st = PF_STATES[info.state];
   var quad = fdi < 20 ? "الفك العلوي · يمين المريض" : fdi < 30 ? "الفك العلوي · يسار المريض" : fdi < 40 ? "الفك السفلي · يسار المريض" : "الفك السفلي · يمين المريض";
   var visits = DB.appointments.filter(function (a) {
-    return a.patientId === "P-0148" && a.tooth === fdi;
+    return a.patientId === (window.__CUR || "P-0148") && a.tooth === fdi;
   }).sort(function (x, y) {
     return x.date + x.time < y.date + y.time ? 1 : -1;
   });
@@ -2185,7 +2185,7 @@ function pfPlanStepsHTML() {
   }).join("");
 }
 function pfOverview() {
-  var pct = Math.round(PATIENT.paid / PATIENT.total * 100);
+  var pct = PATIENT.total ? Math.min(100, Math.round(PATIENT.paid / PATIENT.total * 100)) : 0;
   var shots = [["photo-instruments.jpg", "shield", "تعقيم لكل جلسة", "أدوات معقمة مجهزة قبل كل إجراء", "أدوات أسنان معقمة على صينية"], ["photo-operatory.jpg", "armchair", "غرفة علاج مجهزة", "كراسي العلاج الأربعة في فرع مدينة نصر", "غرفة علاج أسنان مجهزة"]];
   return '<section class="pf-panel" role="tabpanel" aria-label="نظرة عامة">' + '<header><span class="h-ic">' + ic("activity") + '</span><div><h2>نظرة عامة على الملف</h2>' + '<div class="h-sub">خطة العلاج النشطة، والموقف المالي، والجلسة الجارية والقادمة</div></div></header>' + '<div class="body"><div class="pf-grid2"><div>' + '<h3 style="margin:0 0 6px;font-size:20px;font-weight:800;color:var(--petrol)">خطة العلاج النشطة</h3>' + pfPlanStepsHTML() + '<div class="pf-next">' + '<div class="pf-next-card live"><div class="k">' + ic("armchair") + "الجلسة الجارية الآن</div>" + '<div class="v">تركيبة زيركون — سن <span class="num">26</span></div>' + '<div class="s">اليوم 4:00 م · كرسي 1 · د. أحمد الشريف</div></div>' + '<div class="pf-next-card"><div class="k">' + ic("calendar") + "الموعد القادم</div>" + '<div class="v">حشو تجميلي — سن <span class="num">15</span></div>' + '<div class="s">27 ديسمبر 10:45 ص · كرسي 2 · د. سارة منصور</div></div>' + "</div></div>" + '<div class="pf-money"><h3>' + ic("wallet") + "الموقف المالي للملف</h3>" + '<div class="row"><span>إجمالي خطة العلاج</span><b><span class="num">' + PATIENT.total.toLocaleString("en-US") + "</span> ج.م</b></div>" + '<div class="row"><span>المدفوع حتى اليوم</span><b><span class="num">' + PATIENT.paid.toLocaleString("en-US") + "</span> ج.م</b></div>" + '<div class="row due"><span>المتبقي المستحق</span><b><span class="num">' + (PATIENT.total - PATIENT.paid).toLocaleString("en-US") + "</span> ج.م</b></div>" + '<div class="track"><div class="fill" style="width:' + pct + '%"></div></div>' + '<div class="pct">المسدّد <span class="num">' + pct + "%</span> من الخطة · دفعة اليوم " + '<span class="num">2,000</span> ج.م نقدي</div></div></div>' + '<div class="dash-strip-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:22px">' + shots.map(function (sh, i) {
     return '<figure class="dash-shot" style="--d:' + i * 90 + 'ms;height:230px"><img src="assets/' + sh[0] + '" alt="' + sh[4] + '" loading="lazy"><figcaption><span class="cap-t">' + ic(sh[1]) + sh[2] + '</span><span class="cap-s">' + sh[3] + "</span></figcaption></figure>";
@@ -2194,7 +2194,7 @@ function pfOverview() {
 function pfTimelineEntries() {
   var entries = [];
   DB.appointments.filter(function (a) {
-    return a.patientId === "P-0148";
+    return a.patientId === (window.__CUR || "P-0148");
   }).forEach(function (a) {
     entries.push({
       date: a.date,
@@ -2341,7 +2341,7 @@ function pfDrawerHTML() {
   return '<div class="dash-scrim" data-pf-close></div>' + '<aside class="dash-drawer" role="dialog" aria-modal="true" aria-label="' + (isProc ? "إضافة إجراء لخطة العلاج" : "إضافة ملاحظة لملف المريض") + '">' + '<figure class="dash-photo dr-photo"><img src="assets/' + (isProc ? "photo-instruments.jpg" : "photo-care.jpg") + '" alt="' + (isProc ? "أدوات أسنان معقمة" : "جلسة علاج أسنان داخل العيادة") + '"></figure>' + '<div class="dr-body"><div class="dr-top"><div><h2>' + (isProc ? "إضافة إجراء" : "إضافة ملاحظة") + '</h2>' + '<div class="muted3" style="margin-top:7px;font-size:15.5px">' + (isProc ? "خطوة جديدة في خطة علاج مريم سامي — تظهر فورًا في النظرة العامة وتاريخ العلاج." : "ملاحظة جديدة في ملف مريم سامي P-0148.") + '</div></div><button type="button" class="dash-close" data-pf-close aria-label="إغلاق">' + ic("x") + "</button></div>" + body + "</div></aside>";
 }
 function patient4() {
-  var p = dbPatient("P-0148");
+  var p = dbPatient(window.__CUR || "P-0148");
   var facts = [["user", "السن", p.age + " سنة"], ["phone", "رقم الموبايل", '<a href="tel:' + p.phone.replace(/ /g, "") + '"><span class="num" dir="ltr">' + p.phone + "</span></a>"], ["building", "الفرع", "فرع مدينة نصر"], ["steth", "الطبيب المسؤول", "د. أحمد الشريف — زراعة وتركيبات"], ["calendar", "مسجلة منذ", "2 ديسمبر 2026"], ["shield", "فصيلة الدم", '<span dir="ltr">' + p.blood + "</span>"]];
   var tabBody = S.pfTab === "history" ? pfHistory() : S.pfTab === "invoices" ? pfInvoices() : S.pfTab === "xray" ? pfAttachments() : S.pfTab === "notes" ? pfNotes() : pfOverview();
   return '<div class="dash' + (S.counted && !S.dashAnimate ? " quiet" : "") + '">' + dashRail("patient") + '<div class="dash-main pf-wrap">' + '<section class="pf-head dash-rise"><div class="pf-head-txt">' + '<span class="dash-date">' + ic("users") + "ملف المريض · فرع مدينة نصر</span>" + '<div class="pf-idrow" style="margin-top:20px">' + '<span class="pf-av" aria-hidden="true">' + esc(initials(p.ar)) + "</span>" + "<div><h1>" + esc(p.ar) + "</h1>" + '<div class="pf-fileline">' + '<span class="pf-chip">' + ic("file") + 'رقم الملف <span class="num">' + p.id + "</span></span>" + '<span class="pf-chip live">' + ic("activity") + "ملف نشط — قيد العلاج</span>" + '<span class="pf-chip" style="background:var(--coral);border-color:var(--coral);color:#fff">' + ic("alert") + "حساسية بنسلين</span>" + "</div></div></div>" + '<div class="pf-facts">' + facts.map(function (f) {
@@ -2481,7 +2481,7 @@ function txInv(no, patientAr, issued, due, items, discount, payments) {
 }
 var TX_INVOICES = [txInv("INV-2026-0145", "أحمد محمود", "2026-12-08", "2026-12-15", [["implant", 46]], 0, [["2026-12-08", "card", 7500]]), txInv("INV-2026-0146", "هدى إبراهيم", "2026-12-12", "2026-12-12", [["ortho", null]], 0, [["2026-12-12", "card", 800]]), txInv("INV-2026-0147", "ليلى حسن", "2026-12-14", "2026-12-14", [["clean", null]], 0, [["2026-12-14", "cash", 600]]), {
   no: INVOICE.no,
-  patientId: "P-0148",
+  patientId: (window.__CUR || "P-0148"),
   issued: "2026-12-15",
   due: "2026-12-29",
   items: INVOICE.items,
@@ -2708,7 +2708,7 @@ function txInvoiceDetail(d) {
     return '<div class="pf-inv-item"><div><div class="nm">' + esc(procName(i.proc)) + "</div>" + '<div class="sub">' + (i.tooth ? 'سن <span class="num">FDI ' + i.tooth + "</span> · " : "") + (inv.planLinked ? "خطوة خطة علاج" : "بند علاج") + "</div></div>" + '<span class="qty">× <span class="num">' + (i.qty || 1) + "</span></span>" + '<span class="amt">' + txMoney((i.price != null ? i.price : PROC[i.proc].price) * (i.qty || 1)) + "</span></div>";
   }).join("") + (inv.discount ? '<div class="pf-inv-item"><div><div class="nm">خصم معتمد</div>' + '<div class="sub">على إجمالي الفاتورة</div></div><span class="qty"></span>' + '<span class="amt">−' + txMoney(inv.discount) + "</span></div>" : "") + "</div>" + '<div class="pf-money" style="margin-top:20px"><h3>' + ic("wallet") + "ملخص الفاتورة</h3>" + '<div class="row"><span>الإجمالي الفرعي</span><b>' + txMoney(tt.sub) + "</b></div>" + (inv.discount ? '<div class="row"><span>الخصم</span><b>−' + txMoney(inv.discount) + "</b></div>" : "") + '<div class="row"><span>إجمالي الفاتورة</span><b>' + txMoney(tt.total) + "</b></div>" + '<div class="row"><span>المدفوع</span><b>' + txMoney(tt.paid) + "</b></div>" + '<div class="row due"><span>المتبقي</span><b>' + txMoney(tt.due) + "</b></div>" + '<div class="track"><div class="fill" style="width:' + pct + '%"></div></div>' + '<div class="pct">المسدّد <span class="num">' + pct + "%</span> من الفاتورة" + (st === "overdue" ? " — تجاوزت تاريخ الاستحقاق" : "") + "</div></div>" + '<h3 style="margin:24px 0 4px;font-size:19px;font-weight:800;color:var(--petrol)">سجل المدفوعات</h3>' + (inv.payments.length ? inv.payments.map(function (pay) {
     return '<div class="kv" style="padding:13px 0;font-size:15.5px;border-bottom:1.5px solid var(--ground)">' + '<span class="k" style="color:var(--muted2);font-weight:700">' + (pay.dateAr || fmtDateAr(pay.date)) + " · " + txMethodAr(pay.method) + '</span>' + '<span class="v" style="font-weight:800;color:var(--petrol)">' + txMoney(pay.amount) + "</span></div>";
-  }).join("") : '<p class="muted3" style="font-size:15px;line-height:1.8">لا مدفوعات مسجلة على هذه الفاتورة بعد.</p>') + '<div class="dash-dr-acts">' + (tt.due > 0 ? '<button type="button" class="dash-btn solid" data-tx-pay="' + inv.no + '">' + ic("wallet") + "تسجيل دفعة — المتبقي " + txMoney(tt.due) + "</button>" : "") + (inv.patientId === "P-0148" ? '<button type="button" class="dash-btn petrol" data-goto="patient">' + ic("users") + "فتح ملف مريم سامي</button>" : "") + '<button type="button" class="dash-btn line" data-tx-close>' + ic("x") + "إغلاق</button>" + "</div>";
+  }).join("") : '<p class="muted3" style="font-size:15px;line-height:1.8">لا مدفوعات مسجلة على هذه الفاتورة بعد.</p>') + '<div class="dash-dr-acts">' + (tt.due > 0 ? '<button type="button" class="dash-btn solid" data-tx-pay="' + inv.no + '">' + ic("wallet") + "تسجيل دفعة — المتبقي " + txMoney(tt.due) + "</button>" : "") + (inv.patientId === (window.__CUR || "P-0148") ? '<button type="button" class="dash-btn petrol" data-goto="patient">' + ic("users") + "فتح ملف مريم سامي</button>" : "") + '<button type="button" class="dash-btn line" data-tx-close>' + ic("x") + "إغلاق</button>" + "</div>";
   return txDrawerShell('فاتورة <span class="num">' + inv.no + "</span>", "بنود مرتبطة بخطة العلاج، ومدفوعات موثقة بالتاريخ ووسيلة الدفع، والمتبقي واضح.", "photo-session.jpg", "جلسة علاج على كرسي الأسنان", body);
 }
 function txPayForm(d) {
@@ -4060,7 +4060,7 @@ document.addEventListener("submit", function (e) {
     DB.extraCollected = (DB.extraCollected || 0) + amount;
     DB.extraCollectedByMethod = DB.extraCollectedByMethod || {};
     DB.extraCollectedByMethod[pd.method || "cash"] = (DB.extraCollectedByMethod[pd.method || "cash"] || 0) + amount;
-    if (inv.patientId === "P-0148") PATIENT.paid += amount;
+    if (inv.patientId === (window.__CUR || "P-0148")) PATIENT.paid += amount;
     var remaining = txInvTotals(inv).due;
     S.txTab = "invoices";
     txOpenDrawer({
@@ -4098,7 +4098,7 @@ document.addEventListener("submit", function (e) {
     }, 0);
     var newInv = {
       no: "INV-2026-" + ("0000" + (maxNo + 1)).slice(-4),
-      patientId: "P-0148",
+      patientId: (window.__CUR || "P-0148"),
       issued: DB.todayISO,
       due: document.getElementById("txDueIn").value || "2026-12-29",
       items: chosen.map(function (x) {

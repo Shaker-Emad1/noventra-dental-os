@@ -218,6 +218,7 @@ public static class State
         int newThisMonth;
         using (var cmd = c.CreateCommand()) { cmd.CommandText = "SELECT COUNT(*) FROM patients WHERE registered LIKE $m"; cmd.Parameters.AddWithValue("$m", today.Substring(0,7) + "%"); newThisMonth = Convert.ToInt32(cmd.ExecuteScalar()); }
         st["metrics"] = new Dictionary<string, object> {
+            ["paymentsToday"]=paidToday,
             ["total"]=todayAppts.Count,
             ["waiting"]=todayAppts.Count(a=>(string)a["status"]=="waiting"),
             ["completed"]=todayAppts.Count(a=>(string)a["status"]=="completed"),

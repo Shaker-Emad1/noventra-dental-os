@@ -94,6 +94,8 @@ app.MapGet("/api/state", (HttpContext ctx) =>
 app.MapPost("/api/patients", async (HttpContext ctx) =>
 {
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
+    if (!PhoneOk(Str(b, "phone") ?? ""))
+        return Results.Json(new { error = "رقم الموبايل غير صحيح — اكتبه بصيغة 01xxxxxxxxx أو +20 1xx xxx xxxx." }, statusCode: 400);
     using var c = Db.Open();
     string id;
     using (var cmd = c.CreateCommand())
@@ -158,6 +160,8 @@ app.MapPost("/api/appointments", async (HttpContext ctx) =>
         return Results.Json(new { error = "صيغة الوقت غير صحيحة." }, statusCode: 400);
     var open = new TimeSpan(9, 0, 0);
     var close = new TimeSpan(20, 30, 0);
+    if (date == Db.TodayIso() && start <= DateTime.Now.TimeOfDay)
+        return Results.Json(new { error = "الوقت ده عدّى — اختر وقتًا بعد الآن." }, statusCode: 400);
     if (start < open || start + TimeSpan.FromMinutes(duration) > close)
         return Results.Json(new { error = "الموعد خارج ساعات العمل (9:00 ص — 8:30 م)." }, statusCode: 400);
     if (chair < 1 || chair > 4)
@@ -188,6 +192,8 @@ app.MapPost("/api/appointments", async (HttpContext ctx) =>
     var patientId = Str(b, "patientId");
     if (string.IsNullOrEmpty(patientId))
     {
+        if (!PhoneOk(Str(b, "phone") ?? ""))
+            return Results.Json(new { error = "مريض جديد يحتاج رقم موبايل صحيح بصيغة 01xxxxxxxxx." }, statusCode: 400);
         using var mk = c.CreateCommand();
         mk.CommandText = "SELECT COALESCE(MAX(CAST(SUBSTR(id,3) AS INTEGER)),0)+1 FROM patients";
         patientId = "P-" + ((long)mk.ExecuteScalar()).ToString("0000");
@@ -578,6 +584,15 @@ app.MapPost("/api/expenses", async (HttpContext ctx) =>
 });
 
 app.Run();
+
+static bool PhoneOk(string raw)
+{
+    if (string.IsNullOrWhiteSpace(raw)) return false;
+    var digits = new string(raw.Where(char.IsDigit).ToArray());
+    if (digits.StartsWith("20")) digits = digits.Substring(2);
+    if (digits.StartsWith("0")) digits = digits.Substring(1);
+    return System.Text.RegularExpressions.Regex.IsMatch(digits, "^1[0125][0-9]{8}$");
+}
 
 static string Str(JsonElement e, string name) =>
     e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
