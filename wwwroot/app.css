@@ -2445,3 +2445,13 @@ body{overflow-x:hidden}
  .dash-main{padding:70px 11px 26px}
  .dash-panel{border-radius:16px}
 }
+
+/* phone: the patient header must wrap instead of running over itself */
+@media (max-width:600px){
+ .pf-idrow{flex-wrap:wrap}
+ .pf-head h1{white-space:normal;overflow-wrap:anywhere;font-size:26px}
+ .pf-fileline{flex-wrap:wrap}
+ #patBar{margin:68px 12px 0;padding:10px 12px}
+ .pf-head .dash-actions{flex-wrap:wrap}
+ .pf-head .dash-actions .dash-btn{flex:1 1 46%}
+}
