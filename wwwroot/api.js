@@ -190,6 +190,7 @@
   }
 
   function postRender() {
+    railDrawer();
     patientBar();
     disablePastSlots();
     logoutBtn();
@@ -212,6 +213,28 @@
     new MutationObserver(noValidateAll).observe(document.body, { childList: true, subtree: true });
   } catch (e) {}
   document.addEventListener("click", function () { noValidateAll(); }, true);
+
+  /* mobile: the rail is an off-canvas drawer behind a menu button */
+  function railDrawer() {
+    if (document.getElementById("railToggle")) return;
+    var btn = document.createElement("button");
+    btn.id = "railToggle"; btn.type = "button"; btn.className = "rail-toggle";
+    btn.setAttribute("aria-label", "القائمة"); btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+    var scrim = document.createElement("div");
+    scrim.className = "rail-scrim"; scrim.id = "railScrim";
+    document.body.appendChild(btn); document.body.appendChild(scrim);
+    function rail() { return document.querySelector(".dash-rail"); }
+    function close() { var r = rail(); if (r) r.classList.remove("open"); scrim.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
+    function open() { var r = rail(); if (r) r.classList.add("open"); scrim.classList.add("open"); btn.setAttribute("aria-expanded", "true"); }
+    btn.addEventListener("click", function () { var r = rail(); if (r && r.classList.contains("open")) close(); else open(); });
+    scrim.addEventListener("click", close);
+    document.addEventListener("click", function (e) {
+      var r = rail();
+      if (r && r.classList.contains("open") && e.target.closest && e.target.closest(".dash-nav button")) close();
+    }, true);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+  }
 
   var _renderStage = window.renderStage;
   window.renderStage = function (a) { _renderStage(a); postRender(); };

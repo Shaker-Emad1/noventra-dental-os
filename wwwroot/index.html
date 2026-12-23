@@ -33,6 +33,14 @@
 
 
 
+<script>
+/* layout probe for QA: ?probe=1 reports the real viewport and page width in the title */
+if (location.search.indexOf("probe=1") >= 0) {
+  setTimeout(function () {
+    document.title = "probe " + window.innerWidth + " " + document.documentElement.scrollWidth + " " + document.body.scrollWidth;
+  }, 2500);
+}
+</script>
 <script src="/app.js"></script>
 <script src="/api.js"></script>
 </body>

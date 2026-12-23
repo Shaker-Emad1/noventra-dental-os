@@ -2363,3 +2363,79 @@ border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:800;margin-top
   padding:12px 5px;font-size:14.5px;gap:6px;line-height:1.4;min-height:54px}
  .st-hero .dash-actions .dash-btn svg{width:19px;height:19px}}
 
+
+/* ============================================================
+   Mobile pass — off-canvas navigation, one palette, no overflow
+   ============================================================ */
+
+/* --- palette: base = petrol, surface = white, accent = aqua.
+       Colour survives only where it means something. --- */
+.dash-kpi{background:var(--panel);border:1.5px solid var(--line);color:var(--petrol);box-shadow:none}
+.dash-kpi::before{content:"";position:absolute;inset-inline:22px;top:0;height:4px;border-radius:0 0 5px 5px;background:var(--line)}
+.dash-kpi .v,.dash-kpi .l{color:var(--petrol)}
+.dash-kpi .s{color:var(--muted2)}
+.dash-kpi .ic-disc{background:var(--slate-soft);color:var(--petrol)}
+.dash-kpi.k-green::before{background:var(--green)}
+.dash-kpi.k-coral::before{background:var(--coral)}
+.dash-kpi.k-amber::before{background:var(--amber)}
+.dash-kpi.k-aqua::before{background:var(--aqua)}
+.dash-kpi.k-petrol::before{background:var(--petrol)}
+.dash-kpi.k-green .ic-disc{background:var(--green-soft);color:var(--green)}
+.dash-kpi.k-coral .ic-disc{background:var(--coral-soft);color:var(--coral)}
+.dash-kpi.k-amber .ic-disc{background:var(--amber-soft);color:var(--amber-ink)}
+.dash-kpi.k-aqua .ic-disc{background:var(--aqua-soft);color:var(--aqua-ink)}
+.dash-kpi.k-petrol .ic-disc{background:var(--slate-soft);color:var(--petrol)}
+
+html,body{max-width:100%}
+body{overflow-x:hidden}
+.rail-toggle{display:none}
+
+@media (max-width:1020px){
+ .dash{display:block}
+ .dash-rail{position:fixed;top:0;bottom:0;inset-inline-start:0;z-index:95;width:min(304px,84vw);
+  height:100dvh;overflow-y:auto;padding:18px 16px 26px;
+  transform:translateX(105%);transition:transform .34s cubic-bezier(.22,1,.36,1);
+  box-shadow:-24px 0 48px -28px rgba(10,44,53,.7)}
+ html[dir="ltr"] .dash-rail{transform:translateX(-105%);box-shadow:24px 0 48px -28px rgba(10,44,53,.7)}
+ .dash-rail.open{transform:translateX(0)}
+ .dash-clinic{display:block}.dash-nav{display:flex}.dash-rail-foot{display:block}
+ .rail-scrim{position:fixed;inset:0;z-index:92;background:rgba(10,44,53,.55);opacity:0;pointer-events:none;transition:opacity .28s}
+ .rail-scrim.open{opacity:1;pointer-events:auto}
+ .rail-toggle{display:flex;position:fixed;top:12px;inset-inline-start:12px;z-index:88;
+  width:48px;height:48px;border-radius:14px;background:#0E3A45;color:#fff;align-items:center;justify-content:center;
+  box-shadow:0 12px 24px -14px rgba(10,44,53,.8)}
+ .rail-toggle svg{width:24px;height:24px}
+ .dash-main{padding:72px 14px 30px}
+ .dash-mnav{display:none}
+ .dash-hero{grid-template-columns:1fr}
+ .dash-hero-txt{padding:20px 16px}
+ .dash-date{white-space:normal;font-size:13.5px;line-height:1.55;padding:8px 12px;max-width:100%}
+ .dash-hero h1{font-size:clamp(26px,6.6vw,34px);line-height:1.28;margin-top:12px;overflow-wrap:anywhere}
+ .dash-live{flex-wrap:wrap}
+ .dash-actions{flex-wrap:wrap}
+ .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dash-tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+
+/* appointment table becomes cards on any narrow screen, not a squeezed table */
+@media (max-width:900px){
+ table.dash-table,table.dash-table tbody{display:block}
+ table.dash-table thead{display:none}
+ table.dash-table tbody tr{display:grid;grid-template-columns:auto 1fr auto;gap:8px 13px;
+  background:#F7FBFB;border:1.5px solid var(--line);border-radius:16px;padding:16px;margin-bottom:11px}
+ table.dash-table tbody tr.is-now{background:var(--petrol);border-color:var(--petrol)}
+ table.dash-table td{display:block;background:none!important;border:none!important;padding:0;min-width:0}
+ table.dash-table td.c-time{grid-column:1;grid-row:1}
+ table.dash-table td.c-status{grid-column:3;grid-row:1;text-align:end}
+ table.dash-table td.c-pat{grid-column:1/-1;grid-row:2}
+ table.dash-table td.c-proc{grid-column:1/-1;grid-row:3}
+ table.dash-table td.c-doc{grid-column:1/3;grid-row:4}
+ table.dash-table td.c-chair{display:block;grid-column:3;grid-row:4;text-align:end}
+ table.dash-table td.c-amt{grid-column:1/-1;grid-row:5;text-align:start;border-top:1.5px solid var(--ground)!important;padding-top:10px!important}
+ table.dash-table tr.is-now td.c-amt{border-top-color:rgba(255,255,255,.25)!important}
+}
+
+@media (max-width:460px){
+ .dash-main{padding:70px 11px 26px}
+ .dash-panel{border-radius:16px}
+}
