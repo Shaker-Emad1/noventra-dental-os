@@ -37,7 +37,14 @@
 /* layout probe for QA: ?probe=1 reports the real viewport and page width in the title */
 if (location.search.indexOf("probe=1") >= 0) {
   setTimeout(function () {
-    document.title = "probe " + window.innerWidth + " " + document.documentElement.scrollWidth + " " + document.body.scrollWidth;
+    var bar = document.getElementById("patBar");
+    var rail = document.querySelector(".dash-rail");
+    document.title = "probe w=" + document.documentElement.clientWidth +
+      " sw=" + document.documentElement.scrollWidth +
+      " bar=" + (bar ? (Math.round(bar.getBoundingClientRect().width) + "x" + Math.round(bar.getBoundingClientRect().height)) : "none") +
+      " toggle=" + (!!document.getElementById("railToggle")) +
+      " rail=" + (rail ? getComputedStyle(rail).position : "none") +
+      " screen=" + (window.S ? window.S.screen : "?");
   }, 2500);
 }
 </script>
