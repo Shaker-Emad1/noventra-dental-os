@@ -301,7 +301,7 @@
     var total = 0;
     (TX_INVOICES || []).forEach(function (inv) {
       (inv.payments || []).forEach(function (p) {
-        if (p.date >= r.from && p.date <= r.to) total += Number(p.amount) || 0;
+        if (p.date && p.date >= r.from && p.date <= r.to) total += Number(p.amount) || 0;
       });
     });
     return total;

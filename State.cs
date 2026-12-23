@@ -87,8 +87,11 @@ public static class State
                     cp.Parameters.AddWithValue("$n", no);
                     using var rp = cp.ExecuteReader();
                     while (rp.Read())
-                        pays.Add(new() { ["id"]=rp.GetInt64(0), ["date"]=S(rp,1), ["dateAr"]=Db.ShortAr(S(rp,1)), ["dateEn"]=S(rp,1),
+                    {
+                        var paidAt = S(rp, 1) ?? S(r, 2);
+                        pays.Add(new() { ["id"]=rp.GetInt64(0), ["date"]=paidAt, ["dateAr"]=Db.ShortAr(paidAt), ["dateEn"]=paidAt,
                                          ["method"]=S(rp,2), ["amount"]=rp.IsDBNull(3)?0:rp.GetDouble(3) });
+                    }
                 }
                 var discount = r.IsDBNull(4) ? 0 : r.GetDouble(4);
                 var sub = items.Sum(i => Convert.ToDouble(i["price"]) * Convert.ToInt32(i["qty"]));
