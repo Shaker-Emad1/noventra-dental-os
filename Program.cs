@@ -89,7 +89,8 @@ app.MapGet("/login.html", () =>
 app.MapPost("/api/admin/cleanup-test-data", (HttpContext ctx) =>
 {
     var key = ctx.Request.Headers["X-Cleanup-Key"].ToString();
-    var expected = Environment.GetEnvironmentVariable("ADMIN_PASSWORD") ?? adminPassword;
+    var expected = Environment.GetEnvironmentVariable("CLEANUP_KEY");
+    if (string.IsNullOrWhiteSpace(expected)) expected = Environment.GetEnvironmentVariable("ADMIN_PASSWORD") ?? adminPassword;
     if (string.IsNullOrWhiteSpace(key) || key != expected)
         return Results.Json(new { error = "مفتاح التنظيف غير صحيح" }, statusCode: 403);
     var dry = ctx.Request.Query["dry"].ToString() == "1";
