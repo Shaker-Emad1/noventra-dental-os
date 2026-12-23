@@ -83,12 +83,12 @@ public static class State
                 var pays = new List<Dictionary<string, object>>();
                 using (var cp = c.CreateCommand())
                 {
-                    cp.CommandText = "SELECT paid_at,method,amount FROM payments WHERE invoice_no=$n ORDER BY paid_at, id";
+                    cp.CommandText = "SELECT id,paid_at,method,amount FROM payments WHERE invoice_no=$n ORDER BY paid_at, id";
                     cp.Parameters.AddWithValue("$n", no);
                     using var rp = cp.ExecuteReader();
                     while (rp.Read())
-                        pays.Add(new() { ["date"]=S(rp,0), ["dateAr"]=Db.ShortAr(S(rp,0)), ["dateEn"]=S(rp,0),
-                                         ["method"]=S(rp,1), ["amount"]=rp.IsDBNull(2)?0:rp.GetDouble(2) });
+                        pays.Add(new() { ["id"]=rp.GetInt64(0), ["date"]=S(rp,1), ["dateAr"]=Db.ShortAr(S(rp,1)), ["dateEn"]=S(rp,1),
+                                         ["method"]=S(rp,2), ["amount"]=rp.IsDBNull(3)?0:rp.GetDouble(3) });
                 }
                 var discount = r.IsDBNull(4) ? 0 : r.GetDouble(4);
                 var sub = items.Sum(i => Convert.ToDouble(i["price"]) * Convert.ToInt32(i["qty"]));
