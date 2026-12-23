@@ -73,6 +73,7 @@
       t = t.replace(/الثلاثاء 22 ديسمبر 2026|22 ديسمبر 2026/g, todayFullAr());
       t = t.split("اليوم 22 ديسمبر").join(todayArText());
       t = t.split("22 ديسمبر").join(todayArText().replace("اليوم ", ""));
+      t = t.split("بخطة مريم").join("بخطة " + PATIENT.ar);
       n.nodeValue = t; changes++;
     });
   }

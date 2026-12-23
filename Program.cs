@@ -355,6 +355,16 @@ app.MapPost("/api/payments", async (HttpContext ctx) =>
     return Results.Json(new { ok = true, remaining = due - amount });
 });
 
+app.MapPost("/api/payments/{id}/void", (long id) =>
+{
+    using var c = Db.Open();
+    using var cmd = c.CreateCommand();
+    cmd.CommandText = "DELETE FROM payments WHERE id=$i";
+    cmd.Parameters.AddWithValue("$i", id);
+    var n = cmd.ExecuteNonQuery();
+    return Results.Json(new { ok = n > 0, id });
+});
+
 app.MapPost("/api/inventory/moves", async (HttpContext ctx) =>
 {
     var b = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body);
