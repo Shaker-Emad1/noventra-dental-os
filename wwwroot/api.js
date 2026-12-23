@@ -99,6 +99,7 @@
   }
 
   function logoutBtn() {
+    if (window.__DEMO) return;
     var rail = document.querySelector(".dash-rail");
     if (!rail || el("logoutBtn")) return;
     var b = document.createElement("button");
@@ -304,6 +305,7 @@
   /* boot */
   (async function boot() {
     try {
+      try { var me = await api("/api/me"); window.__DEMO = !!(me && me.demoMode); } catch (e) { window.__DEMO = false; }
       var s = await api("/api/state");
       apply(s);
       S.apptDate = DB.todayISO;
