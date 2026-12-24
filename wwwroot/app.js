@@ -3422,16 +3422,24 @@ function renderPalette(q) {
   }).join("") : '<div class="palette-item muted">' + t("noResults") + "</div>", "innerHTML");
 }
 function animateDrawer() {
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () {
-      var dr = document.querySelector(".dash-drawer"),
-        sc = document.querySelector(".dash-scrim");
-      if (dr) dr.classList.add("open");
-      if (sc) sc.classList.add("open");
+  // الدروار بيتفتح من أول ضغطة: بنستنى ظهور العنصر ونعيد المحاولة كام فريم،
+  // وبنعيد الكلاس لو الرندر استبدل العنصر، وبنقرّب الدروار للشاشة لو اترسم برّه الفيو.
+  var tries = 0;
+  function step() {
+    var dr = document.querySelector(".dash-drawer"),
+      sc = document.querySelector(".dash-scrim");
+    if (dr) {
+      if (!dr.classList.contains("open")) dr.classList.add("open");
+      if (sc && !sc.classList.contains("open")) sc.classList.add("open");
+      if (tries === 4 && dr.getBoundingClientRect().top > window.innerHeight - 80) {
+        try { dr.scrollIntoView({ block: "nearest" }); } catch (err) { window.scrollTo(0, document.body.scrollHeight); }
+      }
       var close = document.querySelector(".dash-close");
-      if (close) close.focus();
-    });
-  });
+      if (close && document.activeElement !== close && tries === 2) close.focus();
+    }
+    if (tries++ < 14) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
 }
 function openDrawer(id) {
   S.booking = null;
