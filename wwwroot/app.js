@@ -3355,6 +3355,13 @@ function renderStage(animate) {
   var stage = document.getElementById("stage");
   S.dashAnimate = !!animate;
   __tunnel.setInnerHTML(stage, RENDER[S.screen](), "innerHTML");
+  // الدروار المفتوح بيترندر مفتوح من أول لحظة: بنحط .open على العنصر الجديد نفسه
+  // بدل ما نستنى فريمين على عنصر ممكن يكون اتبدّل في رندر تاني (سبب إن أول ضغطة تفشل).
+  if (S.booking || S.drawerId || S.pfDrawer) {
+    var _dr = stage.querySelector(".dash-drawer"), _sc = stage.querySelector(".dash-scrim");
+    if (_dr) _dr.classList.add("open");
+    if (_sc) _sc.classList.add("open");
+  }
   if (animate) {
     stage.classList.remove("stage-anim");
     void stage.offsetWidth;
